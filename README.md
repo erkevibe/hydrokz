@@ -6,8 +6,12 @@
 ## Статус
 
 M0 завершён и проверен: workspace, схема PostGIS, миграции, веб-оболочка с картой,
-рабочий Datastar SSE-цикл, `/health` с состоянием БД. M1–M6 — в работе
-(см. `docs/methodology.md`).
+рабочий Datastar SSE-цикл, `/health` с состоянием БД.
+
+M1 в работе: DEM, flow direction и flow accumulation Казахстана на 15″ собраны
+в `data/processed`; HydroRIVERS загружен в PostGIS (107 953 сегмента);
+реки отображаются на карте через MVT. Осталось: OSM (ЛЭП, дороги, НП),
+ООПТ и GRanD.
 
 ## Структура
 
@@ -50,13 +54,19 @@ docker compose --profile full up --build
 ## Команды пайплайна
 
 ```powershell
-cargo run -p hydrokz-worker -- ingest all
+cargo run -p hydrokz-worker -- ingest dem
+cargo run -p hydrokz-worker -- ingest rivers
 cargo run -p hydrokz-worker -- hydrology
 cargo run -p hydrokz-worker -- candidates --limit 500
 cargo run -p hydrokz-worker -- refine --top 200
 cargo run -p hydrokz-worker -- score
 cargo run -p hydrokz-worker -- validate
 ```
+
+`ingest dem` собирает KZ-окно из тайлов EU+AS HydroSHEDS и пишет
+`data/processed/kz_{dem,dir,acc}_15s.{f32,json}`. `ingest rivers` загружает
+HydroRIVERS в `hydro.streams`. Ингест идемпотентен: таблица рек очищается,
+растры перезаписываются.
 
 ## Данные и лицензии
 

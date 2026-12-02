@@ -2,11 +2,11 @@ use std::{convert::Infallible, net::SocketAddr, time::Instant};
 
 use anyhow::Context;
 use axum::{
-    extract::State,
-    http::StatusCode,
+    extract::{Path, State},
+    http::{header, StatusCode},
     response::{
         sse::{Event, Sse},
-        Html, IntoResponse,
+        Html, IntoResponse, Response,
     },
     routing::get,
     Json, Router,
@@ -38,6 +38,8 @@ async fn main() -> anyhow::Result<()> {
     let app = Router::new()
         .route("/", get(index))
         .route("/health", get(health))
+        .route("/api/stats", get(stats))
+        .route("/tiles/streams/{z}/{x}/{y}", get(streams_tile))
         .route("/sse/results", get(sse_results))
         .nest_service("/static", ServeDir::new(cfg.static_dir.clone()))
         .layer(TraceLayer::new_for_http())
@@ -80,6 +82,90 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
     });
 
     (StatusCode::OK, Json(payload))
+}
+
+async fn stats(State(state): State<AppState>) -> impl IntoResponse {
+    let Some(pool) = state.db else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "db": "down" })),
+        );
+    };
+
+    let row = sqlx::query_as::<_, (i64, i64)>(
+        "SELECT
+            (SELECT count(*) FROM hydro.streams) AS streams,
+            (SELECT count(*) FROM sites.candidates) AS candidates",
+    )
+    .fetch_one(&pool)
+    .await;
+
+    match row {
+        Ok((streams, candidates)) => (
+            StatusCode::OK,
+            Json(json!({
+                "db": "up",
+                "streams": streams,
+                "candidates": candidates,
+            })),
+        ),
+        Err(error) => {
+            tracing::error!(%error, "stats query failed");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "db": "error" })),
+            )
+        }
+    }
+}
+
+async fn streams_tile(
+    State(state): State<AppState>,
+    Path((z, x, y)): Path<(i32, i32, i32)>,
+) -> Response {
+    let Some(pool) = state.db else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    let result = sqlx::query_scalar::<_, Vec<u8>>(
+        "WITH bounds AS (
+            SELECT ST_TileEnvelope($1, $2, $3) AS geom
+        ), mvt AS (
+            SELECT ST_AsMVTGeom(ST_Transform(s.geom, 3857), b.geom, 4096, 64, true) AS geom,
+                   s.id, s.strahler, s.q_mean, s.area_km2
+            FROM hydro.streams s, bounds b
+            WHERE s.geom && ST_Transform(b.geom, 4326)
+              AND s.area_km2 >= CASE
+                    WHEN $1 <= 4 THEN 5000
+                    WHEN $1 <= 5 THEN 2000
+                    WHEN $1 <= 6 THEN 800
+                    WHEN $1 <= 7 THEN 200
+                    WHEN $1 <= 8 THEN 50
+                    WHEN $1 <= 9 THEN 10
+                    ELSE 0
+                  END
+        )
+        SELECT COALESCE(ST_AsMVT(mvt.*, 'streams', 4096, 'geom'), ''::bytea)
+        FROM mvt
+        WHERE geom IS NOT NULL",
+    )
+    .bind(z)
+    .bind(x)
+    .bind(y)
+    .fetch_one(&pool)
+    .await;
+
+    match result {
+        Ok(bytes) => (
+            [(header::CONTENT_TYPE, "application/vnd.mapbox-vector-tile")],
+            bytes,
+        )
+            .into_response(),
+        Err(error) => {
+            tracing::error!(%error, z, x, y, "stream tile query failed");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
 }
 
 /// M0 demo endpoint: proves the Datastar SSE loop is wired end to end.

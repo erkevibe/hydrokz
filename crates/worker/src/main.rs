@@ -2,6 +2,9 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use hydrokz_common::{db, Config};
 
+mod ingest;
+mod raster;
+
 #[derive(Parser)]
 #[command(
     name = "hydrokz-worker",
@@ -38,6 +41,8 @@ enum Command {
     Score,
     /// Validate results against existing hydropower plants.
     Validate,
+    /// Print metadata and GeoTIFF tags of a raster (debug helper).
+    RasterInfo { path: String },
 }
 
 #[tokio::main]
@@ -55,7 +60,9 @@ async fn main() -> anyhow::Result<()> {
             db::migrate(&pool).await.context("apply migrations")?;
             println!("migrations applied");
         }
-        Command::Ingest { target } => stub("M1", &format!("ingest {target}")),
+        Command::Ingest { target } => {
+            ingest::run(&cfg, &target).await?;
+        }
         Command::Hydrology => stub("M2", "hydrology build"),
         Command::Candidates { limit } => {
             stub("M3", &format!("candidates generate (limit={limit})"))
@@ -63,6 +70,9 @@ async fn main() -> anyhow::Result<()> {
         Command::Refine { top } => stub("M4", &format!("refine top {top} on GLO-30")),
         Command::Score => stub("M5", "score candidates"),
         Command::Validate => stub("M5", "validate against existing HPPs"),
+        Command::RasterInfo { path } => {
+            raster::probe(std::path::Path::new(&path))?;
+        }
     }
 
     Ok(())
