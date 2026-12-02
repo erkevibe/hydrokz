@@ -774,6 +774,7 @@ dependencies = [
  "datastar",
  "dotenvy",
  "hydrokz-common",
+ "serde",
  "serde_json",
  "sqlx",
  "tokio",

@@ -18,31 +18,40 @@
         <span class="tag">скрининг створов ГЭС</span>
       </header>
 
-      <section class="filters">
+      <section class="filters" data-signals="{minPower: 0, maxGrid: 100, includeProtected: true, preset: 'balanced'}">
         <h2>Фильтры</h2>
         <label class="field">
-          <span>Регион</span>
-          <select disabled>
-            <option>Казахстан</option>
+          <span>Мин. мощность, МВт</span>
+          <input type="range" min="0" max="200" step="5" data-bind="minPower">
+        </label>
+        <label class="field">
+          <span>Макс. расстояние до ЛЭП, км</span>
+          <input type="range" min="0" max="100" step="5" data-bind="maxGrid">
+        </label>
+        <label class="field checkbox">
+          <span>Включать ООПТ</span>
+          <input type="checkbox" data-bind="includeProtected" checked>
+        </label>
+        <label class="field">
+          <span>Пресет весов</span>
+          <select data-bind="preset">
+            <option value="balanced">Сбалансированный</option>
+            <option value="maxPower">Максимум мощности</option>
+            <option value="minImpact">Минимум воздействия</option>
+            <option value="grid">Близость к сети</option>
           </select>
         </label>
-        <label class="field">
-          <span>Мин. мощность, МВт</span>
-          <input type="range" min="0" max="100" value="1" disabled>
-        </label>
-        <label class="field">
-          <span>Только вне ООПТ</span>
-          <input type="checkbox" checked disabled>
-        </label>
-        <button class="primary" data-on:click="@get('/sse/results')">
-          Проверить бэкенд
-        </button>
+        <button class="primary" data-on:click="@get('/sse/results')">Применить</button>
+        <div class="export-row">
+          <button type="button" onclick="hydrokzExport('csv')">CSV</button>
+          <button type="button" onclick="hydrokzExport('geojson')">GeoJSON</button>
+        </div>
         <p class="muted" id="stats-line">данные не загружены</p>
       </section>
 
-      <section id="results" class="results">
-        <p class="muted">Кандидаты появятся после загрузки данных (этапы M1–M3).</p>
-      </section>
+      <section id="results" class="results"><!--RESULTS--></section>
+
+      <div id="site-card" class="site-card muted">Выберите кандидата в списке.</div>
 
       <footer class="status" id="status">
         <span class="dot"></span>

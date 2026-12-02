@@ -2,6 +2,8 @@ const statusText = document.getElementById("status-text");
 const statusDot = document.querySelector("#status .dot");
 const statsLine = document.getElementById("stats-line");
 
+window.hydrokzLastFilters = {};
+
 async function checkHealth() {
   try {
     const response = await fetch("/health", { headers: { accept: "application/json" } });
@@ -30,13 +32,42 @@ async function refreshStats() {
       const streams = Number(data.streams || 0).toLocaleString("ru-RU");
       const candidates = Number(data.candidates || 0).toLocaleString("ru-RU");
       const powerlines = Number(data.powerlines || 0).toLocaleString("ru-RU");
-      const settlements = Number(data.settlements || 0).toLocaleString("ru-RU");
-      statsLine.textContent = `В БД: ${streams} рек · ${powerlines} ЛЭП · ${settlements} НП · ${candidates} кандидатов`;
+      const protectedAreas = Number(data.protected_areas || 0).toLocaleString("ru-RU");
+      statsLine.textContent = `${streams} рек · ${powerlines} ЛЭП · ${protectedAreas} ООПТ · ${candidates} кандидатов`;
     }
   } catch {
-    /* keep the placeholder */
+    /* keep placeholder */
   }
 }
+
+window.hydrokzApplyFilters = async function (filters) {
+  const clean = {};
+  for (const [key, value] of Object.entries(filters || {})) {
+    if (value !== null && value !== undefined && value !== "") clean[key] = value;
+  }
+  window.hydrokzLastFilters = clean;
+  const query = new URLSearchParams(clean);
+  try {
+    const response = await fetch("/api/candidates?" + query.toString());
+    if (!response.ok) return;
+    const data = await response.json();
+    const map = window.hydrokzMap;
+    const source = map && map.getSource("candidates");
+    if (source) source.setData(data);
+  } catch {
+    /* ignore transient network errors */
+  }
+};
+
+window.hydrokzFocus = function (lon, lat) {
+  if (!window.hydrokzMap) return;
+  window.hydrokzMap.flyTo({ center: [lon, lat], zoom: 10, duration: 900 });
+};
+
+window.hydrokzExport = function (format) {
+  const query = new URLSearchParams(window.hydrokzLastFilters || {});
+  window.open(`/export.${format}?${query.toString()}`, "_blank");
+};
 
 checkHealth();
 refreshStats();
@@ -105,6 +136,44 @@ try {
           2.6,
         ],
         "line-opacity": 0.9,
+      },
+    });
+
+    map.addSource("protected", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/protected/{z}/{x}/{y}`],
+      minzoom: 4,
+      maxzoom: 12,
+    });
+
+    map.addLayer({
+      id: "protected",
+      type: "fill",
+      source: "protected",
+      "source-layer": "protected",
+      paint: {
+        "fill-color": "#d9534f",
+        "fill-opacity": 0.08,
+        "fill-outline-color": "#d9534f",
+      },
+    });
+
+    map.addSource("reservoirs", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/reservoirs/{z}/{x}/{y}`],
+      minzoom: 5,
+      maxzoom: 14,
+    });
+
+    map.addLayer({
+      id: "reservoirs",
+      type: "fill",
+      source: "reservoirs",
+      "source-layer": "reservoirs",
+      paint: {
+        "fill-color": "#3a9bd1",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "#7fd1e8",
       },
     });
 
@@ -195,66 +264,36 @@ try {
       },
     });
 
-    map.on("click", "powerlines", (event) => {
-      const feature = event.features && event.features[0];
-      if (!feature) return;
-      const voltage = feature.properties && feature.properties.voltage_kv;
-      new maplibregl.Popup({ closeButton: true })
-        .setLngLat(event.lngLat)
-        .setHTML(`<strong>ЛЭП</strong><br>Напряжение: ${voltage ? voltage + " кВ" : "—"}`)
-        .addTo(map);
-    });
-
-    map.addSource("protected", {
+    map.addSource("plants", {
       type: "vector",
-      tiles: [`${window.location.origin}/tiles/protected/{z}/{x}/{y}`],
+      tiles: [`${window.location.origin}/tiles/plants/{z}/{x}/{y}`],
       minzoom: 4,
       maxzoom: 12,
     });
 
     map.addLayer({
-      id: "protected",
-      type: "fill",
-      source: "protected",
-      "source-layer": "protected",
+      id: "plants",
+      type: "circle",
+      source: "plants",
+      "source-layer": "plants",
       paint: {
-        "fill-color": "#d9534f",
-        "fill-opacity": 0.08,
-        "fill-outline-color": "#d9534f",
-      },
-    });
-
-    map.addSource("reservoirs", {
-      type: "vector",
-      tiles: [`${window.location.origin}/tiles/reservoirs/{z}/{x}/{y}`],
-      minzoom: 5,
-      maxzoom: 14,
-    });
-
-    map.addLayer({
-      id: "reservoirs",
-      type: "fill",
-      source: "reservoirs",
-      "source-layer": "reservoirs",
-      paint: {
-        "fill-color": "#3a9bd1",
-        "fill-opacity": 0.35,
-        "fill-outline-color": "#7fd1e8",
+        "circle-radius": 5,
+        "circle-color": "#ff6b6b",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0b1117",
+        "circle-opacity": 0.9,
       },
     });
 
     map.addSource("candidates", {
-      type: "vector",
-      tiles: [`${window.location.origin}/tiles/candidates/{z}/{x}/{y}`],
-      minzoom: 3,
-      maxzoom: 12,
+      type: "geojson",
+      data: { type: "FeatureCollection", features: [] },
     });
 
     map.addLayer({
       id: "candidates",
       type: "circle",
       source: "candidates",
-      "source-layer": "candidates",
       paint: {
         "circle-radius": [
           "interpolate",
@@ -288,25 +327,31 @@ try {
       },
     });
 
-    map.addSource("plants", {
-      type: "vector",
-      tiles: [`${window.location.origin}/tiles/plants/{z}/{x}/{y}`],
-      minzoom: 4,
-      maxzoom: 12,
+    map.on("click", "streams", (event) => {
+      const feature = event.features && event.features[0];
+      if (!feature) return;
+      const props = feature.properties || {};
+      const q = props.q_mean != null ? Number(props.q_mean).toFixed(1) : "—";
+      const area = props.area_km2 != null ? Math.round(Number(props.area_km2)).toLocaleString("ru-RU") : "—";
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(event.lngLat)
+        .setHTML(
+          `<strong>Гидросеть</strong><br>` +
+            `Расход: ${q} м³/с<br>` +
+            `Водосбор: ${area} км²<br>` +
+            `Порядок: ${props.strahler ?? "—"}`
+        )
+        .addTo(map);
     });
 
-    map.addLayer({
-      id: "plants",
-      type: "circle",
-      source: "plants",
-      "source-layer": "plants",
-      paint: {
-        "circle-radius": 5,
-        "circle-color": "#ff6b6b",
-        "circle-stroke-width": 1.5,
-        "circle-stroke-color": "#0b1117",
-        "circle-opacity": 0.9,
-      },
+    map.on("click", "powerlines", (event) => {
+      const feature = event.features && event.features[0];
+      if (!feature) return;
+      const voltage = feature.properties && feature.properties.voltage_kv;
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(event.lngLat)
+        .setHTML(`<strong>ЛЭП</strong><br>Напряжение: ${voltage ? voltage + " кВ" : "—"}`)
+        .addTo(map);
     });
 
     map.on("click", "plants", (event) => {
@@ -321,7 +366,8 @@ try {
         .addTo(map);
     });
 
-    map.on("click", "candidates", (event) => {      const feature = event.features && event.features[0];
+    map.on("click", "candidates", (event) => {
+      const feature = event.features && event.features[0];
       if (!feature) return;
       const props = feature.properties || {};
       const p = props.p_inst_mw != null ? Number(props.p_inst_mw).toFixed(1) : "—";
@@ -348,29 +394,14 @@ try {
         .addTo(map);
     });
 
-    map.on("click", "streams", (event) => {
-      const feature = event.features && event.features[0];
-      if (!feature) return;
-      const props = feature.properties || {};
-      const q = props.q_mean != null ? Number(props.q_mean).toFixed(1) : "—";
-      const area = props.area_km2 != null ? Math.round(Number(props.area_km2)).toLocaleString("ru-RU") : "—";
-      new maplibregl.Popup({ closeButton: true })
-        .setLngLat(event.lngLat)
-        .setHTML(
-          `<strong>Гидросеть</strong><br>` +
-            `Расход: ${q} м³/с<br>` +
-            `Водосбор: ${area} км²<br>` +
-            `Порядок: ${props.strahler ?? "—"}`
-        )
-        .addTo(map);
-    });
-
-    map.on("mouseenter", "streams", () => {
+    map.on("mouseenter", "candidates", () => {
       map.getCanvas().style.cursor = "pointer";
     });
-    map.on("mouseleave", "streams", () => {
+    map.on("mouseleave", "candidates", () => {
       map.getCanvas().style.cursor = "";
     });
+
+    window.hydrokzApplyFilters({});
   });
 
   window.hydrokzMap = map;

@@ -41,10 +41,9 @@ pub async fn run(cfg: &Config, limit: usize) -> Result<()> {
             s.id,
             s.head_5km_m,
             s.q_mean,
-            s.q90,
+            COALESCE(s.q90, 0.15 * s.q_mean),
             8.3 * s.q_mean * s.head_5km_m / 1000.0,
-            8.3 * s.q90 * s.head_5km_m / 1000.0,
-            8.3 * s.q_mean * s.head_5km_m / 1000.0 * 8760.0 * $2 / 1000.0,
+            8.3 * COALESCE(s.q90, 0.15 * s.q_mean) * s.head_5km_m / 1000.0,            8.3 * s.q_mean * s.head_5km_m / 1000.0 * 8760.0 * $2 / 1000.0,
             false,
             s.transboundary,
             'low',
@@ -70,7 +69,9 @@ pub async fn run(cfg: &Config, limit: usize) -> Result<()> {
     let lowhead = sqlx::query(
         "WITH picked AS (
              SELECT DISTINCT ON (cell)
-                    s.id, s.head_5km_m, s.q_mean, s.q90, s.transboundary,
+                    s.id, s.head_5km_m, s.q_mean,
+                    COALESCE(s.q90, 0.15 * s.q_mean) AS q90,
+                    s.transboundary,
                     8.3 * s.q_mean * GREATEST(COALESCE(s.head_5km_m, 0.0), 10.0) / 1000.0 AS p_inst
              FROM (
                  SELECT *,

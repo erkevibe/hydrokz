@@ -37,7 +37,8 @@ pub async fn run(cfg: &Config, top: usize) -> Result<()> {
 
     let targets: Vec<RefineTarget> = sqlx::query_as(
         "SELECT c.id, ST_X(c.geom) AS lon, ST_Y(c.geom) AS lat,
-                s.q_mean, s.q90, s.head_5km_m AS head15, ST_AsText(s.geom) AS wkt,
+                s.q_mean, COALESCE(s.q90, 0.15 * s.q_mean) AS q90,
+                COALESCE(c.h_net_m, s.head_5km_m) AS head15, ST_AsText(s.geom) AS wkt,
                 c.score_economic, c.score_ecological, c.score_social
          FROM sites.candidates c
          JOIN hydro.streams s ON s.id = c.stream_id
