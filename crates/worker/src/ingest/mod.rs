@@ -3,6 +3,7 @@ use hydrokz_common::Config;
 
 pub mod dem;
 pub mod osm;
+pub mod protected;
 pub mod rivers;
 
 pub async fn run(cfg: &Config, target: &str) -> Result<()> {
@@ -10,12 +11,14 @@ pub async fn run(cfg: &Config, target: &str) -> Result<()> {
         "dem" => dem::run(cfg).await,
         "rivers" => rivers::run(cfg).await,
         "osm" => osm::run(cfg).await,
+        "protected" => protected::run(cfg).await,
         "all" => {
             dem::run(cfg).await?;
             rivers::run(cfg).await?;
             osm::run(cfg).await?;
+            protected::run(cfg).await?;
             Ok(())
         }
-        other => bail!("unknown ingest target: {other} (expected dem|rivers|osm|all)"),
+        other => bail!("unknown ingest target: {other} (expected dem|rivers|osm|protected|all)"),
     }
 }

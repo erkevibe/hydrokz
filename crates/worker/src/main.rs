@@ -7,6 +7,8 @@ mod hydrology;
 mod ingest;
 mod raster;
 mod refine;
+mod score;
+mod validate;
 
 #[derive(Parser)]
 #[command(
@@ -75,8 +77,12 @@ async fn main() -> anyhow::Result<()> {
         Command::Refine { top } => {
             refine::run(&cfg, top).await?;
         }
-        Command::Score => stub("M5", "score candidates"),
-        Command::Validate => stub("M5", "validate against existing HPPs"),
+        Command::Score => {
+            score::run(&cfg).await?;
+        }
+        Command::Validate => {
+            validate::run(&cfg).await?;
+        }
         Command::RasterInfo { path } => {
             raster::probe(std::path::Path::new(&path))?;
         }
@@ -90,9 +96,4 @@ fn init_tracing() {
 
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
-}
-
-fn stub(stage: &str, task: &str) {
-    tracing::info!(stage, task, "not implemented yet");
-    println!("[{stage}] {task}: запланировано, см. docs/methodology.md");
 }

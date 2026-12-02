@@ -205,6 +205,25 @@ try {
         .addTo(map);
     });
 
+    map.addSource("protected", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/protected/{z}/{x}/{y}`],
+      minzoom: 4,
+      maxzoom: 12,
+    });
+
+    map.addLayer({
+      id: "protected",
+      type: "fill",
+      source: "protected",
+      "source-layer": "protected",
+      paint: {
+        "fill-color": "#d9534f",
+        "fill-opacity": 0.08,
+        "fill-outline-color": "#d9534f",
+      },
+    });
+
     map.addSource("reservoirs", {
       type: "vector",
       tiles: [`${window.location.origin}/tiles/reservoirs/{z}/{x}/{y}`],
@@ -269,8 +288,40 @@ try {
       },
     });
 
-    map.on("click", "candidates", (event) => {
+    map.addSource("plants", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/plants/{z}/{x}/{y}`],
+      minzoom: 4,
+      maxzoom: 12,
+    });
+
+    map.addLayer({
+      id: "plants",
+      type: "circle",
+      source: "plants",
+      "source-layer": "plants",
+      paint: {
+        "circle-radius": 5,
+        "circle-color": "#ff6b6b",
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0b1117",
+        "circle-opacity": 0.9,
+      },
+    });
+
+    map.on("click", "plants", (event) => {
       const feature = event.features && event.features[0];
+      if (!feature) return;
+      const props = feature.properties || {};
+      const capacity =
+        props.capacity_mw != null ? Number(props.capacity_mw).toFixed(0) + " МВт" : "—";
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(event.lngLat)
+        .setHTML(`<strong>${props.name || "ГЭС"}</strong><br>Мощность: ${capacity}`)
+        .addTo(map);
+    });
+
+    map.on("click", "candidates", (event) => {      const feature = event.features && event.features[0];
       if (!feature) return;
       const props = feature.properties || {};
       const p = props.p_inst_mw != null ? Number(props.p_inst_mw).toFixed(1) : "—";
@@ -280,6 +331,9 @@ try {
       const grid = props.dist_grid_km != null ? Number(props.dist_grid_km).toFixed(1) : "—";
       const reservoir =
         props.reservoir_ha != null ? Number(props.reservoir_ha).toFixed(1) + " га" : "—";
+      const protectedKm =
+        props.dist_protected_km != null ? Number(props.dist_protected_km).toFixed(1) : "—";
+      const inProtected = props.protected_overlap ? "да" : "нет";
       new maplibregl.Popup({ closeButton: true })
         .setLngLat(event.lngLat)
         .setHTML(
@@ -288,6 +342,7 @@ try {
             `Напор: ${head} м · Расход: ${q} м³/с<br>` +
             `До ЛЭП: ${grid} км<br>` +
             `Водохранилище (10 м): ${reservoir}<br>` +
+            `ООПТ: ${inProtected} · ${protectedKm} км<br>` +
             `Скор: ${score}`
         )
         .addTo(map);

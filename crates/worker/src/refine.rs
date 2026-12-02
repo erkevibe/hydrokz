@@ -6,7 +6,6 @@ use hydrokz_common::{db, Config};
 
 use crate::raster::{self, Bbox, Grid};
 
-const GLO_STEP_DEG: f64 = 1.0 / 3600.0;
 const RESERVOIR_HEIGHTS: [f64; 4] = [5.0, 10.0, 20.0, 40.0];
 const CF: f64 = 0.45;
 
@@ -62,7 +61,7 @@ pub async fn run(cfg: &Config, top: usize) -> Result<()> {
             Ok(false) => failed += 1,
             Err(error) => {
                 failed += 1;
-                tracing::warn!(candidate = target.id, %error, "refinement failed");
+                tracing::warn!(candidate = target.id, ?error, "refinement failed");
             }
         }
 
@@ -123,8 +122,19 @@ async fn refine_one(
         }
     }
 
-    let mut grid = raster::grid_for_bbox(bbox, GLO_STEP_DEG, -9999.0);
+    let anchor = ensure_tile(
+        tile_dir,
+        target.lat.floor() as i32,
+        target.lon.floor() as i32,
+    )?;
+    let anchor_geo = raster::read_geotransform(&anchor)?;
+    let mut grid = raster::grid_for_bbox_xy(bbox, anchor_geo.sx, anchor_geo.sy, -9999.0);
     for path in &paths {
+        let geo = raster::read_geotransform(path)?;
+        if (geo.sx - anchor_geo.sx).abs() > 1e-9 || (geo.sy - anchor_geo.sy).abs() > 1e-9 {
+            tracing::debug!(path = %path.display(), "skipping tile with different pixel size");
+            continue;
+        }
         raster::paint_geotiff(&mut grid, path, &|v| v <= -1000.0 || v.is_nan())
             .with_context(|| format!("paint {}", path.display()))?;
     }
@@ -352,8 +362,8 @@ fn flood(grid: &Grid, lon: f64, lat: f64, dam_z: f64, height: f64) -> Option<Res
     visited[start_row as usize * grid.width as usize + start_col as usize] = true;
     queue.push_back(start);
 
-    let dx_m = 111_320.0 * lat.to_radians().cos() / 3600.0;
-    let dy_m = 110_540.0 / 3600.0;
+    let dx_m = 111_320.0 * lat.to_radians().cos() * grid.geo.sx;
+    let dy_m = 110_540.0 * grid.geo.sy;
     let max_cells = (5_000.0 / dx_m.max(1.0)).ceil() as i64;
 
     while let Some((col, row)) = queue.pop_front() {
@@ -373,7 +383,7 @@ fn flood(grid: &Grid, lon: f64, lat: f64, dam_z: f64, height: f64) -> Option<Res
 
         let cell_lon = grid.geo.x0 + (col as f64 + 0.5) * grid.geo.sx;
         let cell_lat = grid.geo.y0 - (row as f64 + 0.5) * grid.geo.sy;
-        let cell_area = (111_320.0 * cell_lat.to_radians().cos() / 3600.0) * dy_m;
+        let cell_area = (111_320.0 * cell_lat.to_radians().cos() * grid.geo.sx) * dy_m;
 
         cells.push((cell_lon, cell_lat, cell_area));
 

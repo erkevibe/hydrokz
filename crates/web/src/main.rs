@@ -45,6 +45,8 @@ async fn main() -> anyhow::Result<()> {
         .route("/tiles/settlements/{z}/{x}/{y}", get(settlements_tile))
         .route("/tiles/candidates/{z}/{x}/{y}", get(candidates_tile))
         .route("/tiles/reservoirs/{z}/{x}/{y}", get(reservoirs_tile))
+        .route("/tiles/protected/{z}/{x}/{y}", get(protected_tile))
+        .route("/tiles/plants/{z}/{x}/{y}", get(plants_tile))
         .route("/sse/results", get(sse_results))
         .nest_service("/static", ServeDir::new(cfg.static_dir.clone()))
         .layer(TraceLayer::new_for_http())
@@ -97,19 +99,29 @@ async fn stats(State(state): State<AppState>) -> impl IntoResponse {
         );
     };
 
-    let row = sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(
+    let row = sqlx::query_as::<_, (i64, i64, i64, i64, i64, i64, i64)>(
         "SELECT
             (SELECT count(*) FROM hydro.streams) AS streams,
             (SELECT count(*) FROM sites.candidates) AS candidates,
             (SELECT count(*) FROM ref.powerlines) AS powerlines,
             (SELECT count(*) FROM ref.roads) AS roads,
-            (SELECT count(*) FROM ref.settlements) AS settlements",
+            (SELECT count(*) FROM ref.settlements) AS settlements,
+            (SELECT count(*) FROM ref.protected_areas) AS protected_areas,
+            (SELECT count(*) FROM ref.hydro_plants) AS hydro_plants",
     )
     .fetch_one(&pool)
     .await;
 
     match row {
-        Ok((streams, candidates, powerlines, roads, settlements)) => (
+        Ok((
+            streams,
+            candidates,
+            powerlines,
+            roads,
+            settlements,
+            protected_areas,
+            hydro_plants,
+        )) => (
             StatusCode::OK,
             Json(json!({
                 "db": "up",
@@ -118,6 +130,8 @@ async fn stats(State(state): State<AppState>) -> impl IntoResponse {
                 "powerlines": powerlines,
                 "roads": roads,
                 "settlements": settlements,
+                "protected_areas": protected_areas,
+                "hydro_plants": hydro_plants,
             })),
         ),
         Err(error) => {
@@ -267,7 +281,8 @@ async fn candidates_tile(
         ), mvt AS (
             SELECT ST_AsMVTGeom(ST_Transform(c.geom, 3857), b.geom, 4096, 64, true) AS geom,
                    c.id, c.p_inst_mw, c.p_firm_mw, c.h_net_m, c.q_design,
-                   c.score_total, c.dist_grid_km, c.reservoir_ha
+                   c.score_total, c.dist_grid_km, c.reservoir_ha,
+                   c.dist_protected_km, c.protected_overlap
             FROM sites.candidates c, bounds b
             WHERE c.geom && ST_Transform(b.geom, 4326)
               AND c.status IN ('raw', 'candidate')
@@ -302,6 +317,62 @@ async fn reservoirs_tile(
               AND r.dam_h_m = 10
         )
         SELECT COALESCE(ST_AsMVT(mvt.*, 'reservoirs', 4096, 'geom'), ''::bytea)
+        FROM mvt
+        WHERE geom IS NOT NULL",
+        z,
+        x,
+        y,
+    )
+    .await
+}
+
+async fn protected_tile(
+    State(state): State<AppState>,
+    Path((z, x, y)): Path<(i32, i32, i32)>,
+) -> Response {
+    let Some(pool) = state.db else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    render_tile(
+        &pool,
+        "WITH bounds AS (
+            SELECT ST_TileEnvelope($1, $2, $3) AS geom
+        ), mvt AS (
+            SELECT ST_AsMVTGeom(ST_Transform(p.geom, 3857), b.geom, 4096, 64, true) AS geom,
+                   p.name, p.iucn_cat
+            FROM ref.protected_areas p, bounds b
+            WHERE p.geom && ST_Transform(b.geom, 4326)
+        )
+        SELECT COALESCE(ST_AsMVT(mvt.*, 'protected', 4096, 'geom'), ''::bytea)
+        FROM mvt
+        WHERE geom IS NOT NULL",
+        z,
+        x,
+        y,
+    )
+    .await
+}
+
+async fn plants_tile(
+    State(state): State<AppState>,
+    Path((z, x, y)): Path<(i32, i32, i32)>,
+) -> Response {
+    let Some(pool) = state.db else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    render_tile(
+        &pool,
+        "WITH bounds AS (
+            SELECT ST_TileEnvelope($1, $2, $3) AS geom
+        ), mvt AS (
+            SELECT ST_AsMVTGeom(ST_Transform(h.geom, 3857), b.geom, 4096, 64, true) AS geom,
+                   h.name, h.capacity_mw, h.source
+            FROM ref.hydro_plants h, bounds b
+            WHERE h.geom && ST_Transform(b.geom, 4326)
+        )
+        SELECT COALESCE(ST_AsMVT(mvt.*, 'plants', 4096, 'geom'), ''::bytea)
         FROM mvt
         WHERE geom IS NOT NULL",
         z,

@@ -234,25 +234,27 @@ pub fn geo_transform(decoder: &mut Decoder<File>) -> Result<GeoTransform> {
 
 /// Build a grid covering `bbox`, snapped outward to `step` degrees.
 pub fn grid_for_bbox(bbox: Bbox, step: f64, nodata: f32) -> Grid {
-    let x0 = (bbox.min_lon / step).floor() * step;
-    let x1 = (bbox.max_lon / step).ceil() * step;
-    let y0 = (bbox.min_lat / step).floor() * step;
-    let y1 = (bbox.max_lat / step).ceil() * step;
+    grid_for_bbox_xy(bbox, step, step, nodata)
+}
 
-    let width = ((x1 - x0) / step).round() as u32;
-    let height = ((y1 - y0) / step).round() as u32;
+/// Build a grid covering `bbox` with separate x/y pixel sizes.
+pub fn grid_for_bbox_xy(bbox: Bbox, sx: f64, sy: f64, nodata: f32) -> Grid {
+    let x0 = (bbox.min_lon / sx).floor() * sx;
+    let x1 = (bbox.max_lon / sx).ceil() * sx;
+    let y0 = (bbox.min_lat / sy).floor() * sy;
+    let y1 = (bbox.max_lat / sy).ceil() * sy;
 
-    Grid::new(
-        width,
-        height,
-        GeoTransform {
-            x0,
-            y0: y1,
-            sx: step,
-            sy: step,
-        },
-        nodata,
-    )
+    let width = ((x1 - x0) / sx).round() as u32;
+    let height = ((y1 - y0) / sy).round() as u32;
+
+    Grid::new(width, height, GeoTransform { x0, y0: y1, sx, sy }, nodata)
+}
+
+/// Read only the georeferencing of a GeoTIFF.
+pub fn read_geotransform(path: &Path) -> Result<GeoTransform> {
+    let file = File::open(path).with_context(|| format!("open {}", path.display()))?;
+    let mut decoder = Decoder::new(file).context("create TIFF decoder")?;
+    geo_transform(&mut decoder)
 }
 
 /// Copy pixels from a tiled GeoTIFF into `grid`.

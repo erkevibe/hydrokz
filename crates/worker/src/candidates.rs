@@ -63,6 +63,57 @@ pub async fn run(cfg: &Config, limit: usize) -> Result<()> {
     .await?
     .rows_affected();
 
+    // Low-head class for large rivers: natural head over 5 km is often near
+    // zero on reservoirs and big plains rivers, so assume a 10 m dam.
+    // Pick the best reach per 0.25° cell to keep spatial coverage instead of
+    // letting the downstream Irtysh/Ob reaches fill the whole quota.
+    let lowhead = sqlx::query(
+        "WITH picked AS (
+             SELECT DISTINCT ON (cell)
+                    s.id, s.head_5km_m, s.q_mean, s.q90, s.transboundary,
+                    8.3 * s.q_mean * GREATEST(COALESCE(s.head_5km_m, 0.0), 10.0) / 1000.0 AS p_inst
+             FROM (
+                 SELECT *,
+                        ST_SnapToGrid(
+                            ST_Centroid(ST_GeometryN(ST_Multi(geom), 1)),
+                            0.25
+                        ) AS cell
+                 FROM hydro.streams
+                 WHERE q_mean >= 50
+                   AND area_km2 >= 1000
+                   AND (head_5km_m IS NULL OR head_5km_m < 30)
+                   AND ST_NPoints(geom) >= 2
+             ) s
+             ORDER BY cell, p_inst DESC
+         )
+         INSERT INTO sites.candidates
+            (geom, stream_id, h_net_m, q_design, q90, p_inst_mw, p_firm_mw, e_gwh,
+             protected_overlap, transboundary, confidence, status)
+         SELECT
+            ST_StartPoint(ST_GeometryN(ST_Multi(g.geom), 1)),
+            g.id,
+            GREATEST(COALESCE(p.head_5km_m, 0.0), 10.0),
+            p.q_mean,
+            p.q90,
+            p.p_inst,
+            8.3 * p.q90 * GREATEST(COALESCE(p.head_5km_m, 0.0), 10.0) / 1000.0,
+            p.p_inst * 8760.0 * $1 / 1000.0,
+            false,
+            p.transboundary,
+            'low',
+            'raw'
+         FROM picked p
+         JOIN hydro.streams g ON g.id = p.id
+         ORDER BY p.p_inst DESC
+         LIMIT 500",
+    )
+    .bind(CF)
+    .execute(&pool)
+    .await?
+    .rows_affected();
+
+    let inserted = inserted + lowhead;
+
     let deduped = sqlx::query(
         "WITH clustered AS (
             SELECT id, ST_ClusterDBSCAN(geom, eps := 0.02, minpoints := 1) OVER () AS cluster

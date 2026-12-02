@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use dbase::FieldValue;
@@ -18,16 +19,26 @@ struct StreamRow {
     length_m: Option<f64>,
 }
 
-/// Load HydroRIVERS reaches that intersect the Kazakhstan bounding box.
+/// Load HydroRIVERS reaches from the EU, AS and AR regions into PostGIS.
 pub async fn run(cfg: &Config) -> Result<()> {
-    let path = Path::new(&cfg.data_dir)
-        .join("extracted")
-        .join("HydroRIVERS_v10_as_shp")
-        .join("HydroRIVERS_v10_as_shp")
-        .join("HydroRIVERS_v10_as.shp");
+    let base = Path::new(&cfg.data_dir).join("extracted");
+    let mut paths: Vec<PathBuf> = Vec::new();
 
-    if !path.exists() {
-        anyhow::bail!("missing HydroRIVERS shapefile: {}", path.display());
+    for region in ["eu", "as", "si"] {
+        let stem = format!("HydroRIVERS_v10_{region}");
+        let path = base
+            .join(format!("{stem}_shp"))
+            .join(format!("{stem}_shp"))
+            .join(format!("{stem}.shp"));
+        if path.exists() {
+            paths.push(path);
+        } else {
+            tracing::warn!(region, "HydroRIVERS region missing, skipping");
+        }
+    }
+
+    if paths.is_empty() {
+        anyhow::bail!("no HydroRIVERS shapefiles found in {}", base.display());
     }
 
     let pool = db::connect(&cfg.database_url).await?;
@@ -35,63 +46,74 @@ pub async fn run(cfg: &Config) -> Result<()> {
         .execute(&pool)
         .await?;
 
-    let mut reader =
-        shapefile::Reader::from_path(&path).with_context(|| format!("open {}", path.display()))?;
-
     let mut rows: Vec<StreamRow> = Vec::with_capacity(400);
+    let mut seen: HashSet<i64> = HashSet::new();
     let mut read = 0u64;
     let mut kept = 0u64;
     let mut sample_logged = false;
 
-    for item in reader.iter_shapes_and_records() {
-        let (shape, record) = item.context("read shapefile record")?;
-        read += 1;
+    for path in &paths {
+        tracing::info!(path = %path.display(), "reading HydroRIVERS region");
+        let mut reader = shapefile::Reader::from_path(path)
+            .with_context(|| format!("open {}", path.display()))?;
 
-        if read.is_multiple_of(50_000) {
-            tracing::info!(read, kept, "scanning HydroRIVERS");
-        }
+        for item in reader.iter_shapes_and_records() {
+            let (shape, record) = item.context("read shapefile record")?;
+            read += 1;
 
-        let Shape::Polyline(polyline) = shape else {
-            continue;
-        };
+            if read.is_multiple_of(100_000) {
+                tracing::info!(read, kept, "scanning HydroRIVERS");
+            }
 
-        let bbox = polyline.bbox();
-        let x = bbox.x_range();
-        let y = bbox.y_range();
-        if x[1] < 46.0 || x[0] > 88.0 || y[1] < 40.0 || y[0] > 56.0 {
-            continue;
-        }
-        if polyline.parts().iter().all(|part| part.len() < 2) {
-            continue;
-        }
+            let Shape::Polyline(polyline) = shape else {
+                continue;
+            };
 
-        if !sample_logged {
-            sample_logged = true;
-            tracing::info!(
-                q_mean = ?number(&record, "DIS_AV_CMS"),
-                area_km2 = ?number(&record, "UPLAND_SKM"),
-                strahler = ?number(&record, "ORD_STRA"),
-                "sample HydroRIVERS record"
-            );
-        }
+            let bbox = polyline.bbox();
+            let x = bbox.x_range();
+            let y = bbox.y_range();
+            if x[1] < 46.0 || x[0] > 88.0 || y[1] < 40.0 || y[0] > 56.0 {
+                continue;
+            }
+            if polyline.parts().iter().all(|part| part.len() < 2) {
+                continue;
+            }
 
-        rows.push(StreamRow {
-            wkt: polyline_wkt(&polyline),
-            hydriv_id: number(&record, "HYRIV_ID").map(|v| v as i64),
-            next_down: number(&record, "NEXT_DOWN").map(|v| v as i64),
-            dist_dn_km: number(&record, "DIST_DN_KM"),
-            main_riv: number(&record, "MAIN_RIV").map(|v| v as i64),
-            strahler: number(&record, "ORD_STRA").map(|v| v as i16),
-            area_km2: number(&record, "UPLAND_SKM"),
-            q_mean: number(&record, "DIS_AV_CMS"),
-            length_m: number(&record, "LENGTH_KM").map(|v| v * 1000.0),
-        });
+            let hydriv_id = number(&record, "HYRIV_ID").map(|v| v as i64);
+            if let Some(id) = hydriv_id {
+                if !seen.insert(id) {
+                    continue;
+                }
+            }
 
-        if rows.len() >= 400 {
-            let n = rows.len();
-            insert_batch(&pool, &rows).await?;
-            kept += n as u64;
-            rows.clear();
+            if !sample_logged {
+                sample_logged = true;
+                tracing::info!(
+                    q_mean = ?number(&record, "DIS_AV_CMS"),
+                    area_km2 = ?number(&record, "UPLAND_SKM"),
+                    strahler = ?number(&record, "ORD_STRA"),
+                    "sample HydroRIVERS record"
+                );
+            }
+
+            rows.push(StreamRow {
+                wkt: polyline_wkt(&polyline),
+                hydriv_id,
+                next_down: number(&record, "NEXT_DOWN").map(|v| v as i64),
+                dist_dn_km: number(&record, "DIST_DN_KM"),
+                main_riv: number(&record, "MAIN_RIV").map(|v| v as i64),
+                strahler: number(&record, "ORD_STRA").map(|v| v as i16),
+                area_km2: number(&record, "UPLAND_SKM"),
+                q_mean: number(&record, "DIS_AV_CMS"),
+                length_m: number(&record, "LENGTH_KM").map(|v| v * 1000.0),
+            });
+
+            if rows.len() >= 400 {
+                let n = rows.len();
+                insert_batch(&pool, &rows).await?;
+                kept += n as u64;
+                rows.clear();
+            }
         }
     }
 
@@ -101,7 +123,11 @@ pub async fn run(cfg: &Config) -> Result<()> {
         kept += n as u64;
     }
 
-    let stats = serde_json::json!({ "read": read, "inserted": kept });
+    if kept == 0 {
+        anyhow::bail!("no HydroRIVERS reaches fell inside the KZ bounding box");
+    }
+
+    let stats = serde_json::json!({ "read": read, "inserted": kept, "regions": paths.len() });
     sqlx::query(
         "INSERT INTO etl.runs (stage, status, finished_at, stats) VALUES ($1, 'ok', now(), $2::jsonb)",
     )
