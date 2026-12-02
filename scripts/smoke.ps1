@@ -1,6 +1,5 @@
-#requires -Version 7.0
 # Smoke test for the local HydroKZ stack (M0).
-# Usage: pwsh -File scripts/smoke.ps1
+# Usage: powershell -ExecutionPolicy Bypass -File scripts/smoke.ps1
 
 $ErrorActionPreference = "Stop"
 $base = if ($env:HYDROKZ_URL) { $env:HYDROKZ_URL } else { "http://127.0.0.1:8080" }

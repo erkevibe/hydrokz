@@ -38,7 +38,7 @@ cargo run -p hydrokz-web
 Смоук-проверка стека:
 
 ```powershell
-pwsh -File scripts/smoke.ps1
+powershell -ExecutionPolicy Bypass -File scripts/smoke.ps1
 ```
 
 Полный стек в контейнерах:
