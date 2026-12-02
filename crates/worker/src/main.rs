@@ -3,6 +3,7 @@ use clap::{Parser, Subcommand};
 use hydrokz_common::{db, Config};
 
 mod candidates;
+mod fetch;
 mod hydrology;
 mod ingest;
 mod raster;
@@ -25,6 +26,18 @@ struct Cli {
 enum Command {
     /// Apply database migrations.
     Migrate,
+    /// Download and extract all source datasets into data/.
+    Fetch,
+    /// One-shot setup: migrate, fetch, ingest, hydrology, candidates, score.
+    Bootstrap {
+        #[arg(long, default_value_t = 500)]
+        limit: usize,
+        #[arg(long, default_value_t = 200)]
+        top: usize,
+        /// Also refine the top candidates on GLO-30 and estimate reservoirs.
+        #[arg(long)]
+        refine: bool,
+    },
     /// Download and load source layers (all|dem|osm|protected|dams|atlas).
     Ingest {
         #[arg(default_value = "all")]
@@ -64,6 +77,26 @@ async fn main() -> anyhow::Result<()> {
                 .context("connect to database")?;
             db::migrate(&pool).await.context("apply migrations")?;
             println!("migrations applied");
+        }
+        Command::Fetch => {
+            fetch::run(&cfg)?;
+        }
+        Command::Bootstrap { limit, top, refine } => {
+            let pool = db::connect(&cfg.database_url)
+                .await
+                .context("connect to database")?;
+            db::migrate(&pool).await.context("apply migrations")?;
+            fetch::run(&cfg)?;
+            ingest::run(&cfg, "all").await?;
+            hydrology::run(&cfg).await?;
+            candidates::run(&cfg, limit).await?;
+            score::run(&cfg).await?;
+            if refine {
+                refine::run(&cfg, top).await?;
+                score::run(&cfg).await?;
+            }
+            validate::run(&cfg).await?;
+            println!("bootstrap complete");
         }
         Command::Ingest { target } => {
             ingest::run(&cfg, &target).await?;

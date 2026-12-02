@@ -1,5 +1,6 @@
 /target
-/data
+/data/*
+!/data/README.md
 /.env
 *.log
 *.pem

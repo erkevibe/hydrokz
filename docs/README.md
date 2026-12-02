@@ -1,0 +1,13 @@
+# Документация HydroKZ
+
+- [Установка и запуск](setup.md)
+- [Архитектура](architecture.md)
+- [HTTP API](api.md)
+- [Методика](methodology.md)
+- [Скоринг](scoring.md)
+- [Источники данных](data-sources.md)
+- [Валидация](validation.md)
+- [Troubleshooting](troubleshooting.md)
+- [Отчёт валидации](validation-report.md)
+
+Правила для разработчиков и ИИ-агентов — в корневом `AGENTS.md`.

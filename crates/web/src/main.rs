@@ -85,6 +85,13 @@ async fn main() -> anyhow::Result<()> {
         started: Instant::now(),
     };
 
+    if let Some(pool) = &state.db {
+        match db::migrate(pool).await {
+            Ok(()) => tracing::info!("database schema is up to date"),
+            Err(error) => tracing::error!(%error, "database migration failed"),
+        }
+    }
+
     let app = Router::new()
         .route("/", get(index))
         .route("/health", get(health))
@@ -259,8 +266,9 @@ async fn api_site(State(state): State<AppState>, Path(id): Path<i64>) -> Respons
 
 async fn sse_results(
     State(state): State<AppState>,
-    ReadSignals(filters): ReadSignals<Filters>,
+    signals: Option<ReadSignals<Filters>>,
 ) -> impl IntoResponse {
+    let filters = signals.map(|signals| signals.0).unwrap_or_default();
     let preset = filters.preset.clone().unwrap_or_else(|| "balanced".into());
 
     let events: Vec<Result<Event, Infallible>> = match &state.db {
@@ -292,8 +300,9 @@ async fn sse_results(
 async fn sse_site(
     State(state): State<AppState>,
     Path(id): Path<i64>,
-    ReadSignals(filters): ReadSignals<Filters>,
+    signals: Option<ReadSignals<Filters>>,
 ) -> impl IntoResponse {
+    let filters = signals.map(|signals| signals.0).unwrap_or_default();
     let preset = filters.preset.clone().unwrap_or_else(|| "balanced".into());
 
     let events: Vec<Result<Event, Infallible>> = match &state.db {
