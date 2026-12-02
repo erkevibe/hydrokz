@@ -8,10 +8,10 @@
 M0 завершён и проверен: workspace, схема PostGIS, миграции, веб-оболочка с картой,
 рабочий Datastar SSE-цикл, `/health` с состоянием БД.
 
-M1 в работе: DEM, flow direction и flow accumulation Казахстана на 15″ собраны
-в `data/processed`; HydroRIVERS загружен в PostGIS (107 953 сегмента);
-реки отображаются на карте через MVT. Осталось: OSM (ЛЭП, дороги, НП),
-ООПТ и GRanD.
+M1 завершён (ООПТ и плотины — в M5): DEM, flow direction и flow accumulation
+Казахстана на 15″ собраны в `data/processed`; HydroRIVERS загружен в PostGIS
+(107 953 сегмента); OSM — 7 087 ЛЭП, 47 955 дорог, 7 626 населённых пунктов.
+Карта показывает реки, ЛЭП и населённые пункты через MVT.
 
 ## Структура
 
@@ -56,6 +56,7 @@ docker compose --profile full up --build
 ```powershell
 cargo run -p hydrokz-worker -- ingest dem
 cargo run -p hydrokz-worker -- ingest rivers
+cargo run -p hydrokz-worker -- ingest osm
 cargo run -p hydrokz-worker -- hydrology
 cargo run -p hydrokz-worker -- candidates --limit 500
 cargo run -p hydrokz-worker -- refine --top 200

@@ -29,7 +29,9 @@ async function refreshStats() {
     if (data.db === "up" && statsLine) {
       const streams = Number(data.streams || 0).toLocaleString("ru-RU");
       const candidates = Number(data.candidates || 0).toLocaleString("ru-RU");
-      statsLine.textContent = `В БД: ${streams} рек · ${candidates} кандидатов`;
+      const powerlines = Number(data.powerlines || 0).toLocaleString("ru-RU");
+      const settlements = Number(data.settlements || 0).toLocaleString("ru-RU");
+      statsLine.textContent = `В БД: ${streams} рек · ${powerlines} ЛЭП · ${settlements} НП · ${candidates} кандидатов`;
     }
   } catch {
     /* keep the placeholder */
@@ -104,6 +106,103 @@ try {
         ],
         "line-opacity": 0.9,
       },
+    });
+
+    map.addSource("powerlines", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/powerlines/{z}/{x}/{y}`],
+      minzoom: 4,
+      maxzoom: 12,
+    });
+
+    map.addLayer({
+      id: "powerlines",
+      type: "line",
+      source: "powerlines",
+      "source-layer": "powerlines",
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": "#e0a458",
+        "line-width": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          4,
+          0.4,
+          8,
+          0.9,
+          12,
+          1.6,
+        ],
+        "line-opacity": 0.8,
+      },
+    });
+
+    map.addSource("settlements", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/settlements/{z}/{x}/{y}`],
+      minzoom: 5,
+      maxzoom: 12,
+    });
+
+    map.addLayer({
+      id: "settlements",
+      type: "circle",
+      source: "settlements",
+      "source-layer": "settlements",
+      minzoom: 5,
+      paint: {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          5,
+          2,
+          10,
+          4.5,
+        ],
+        "circle-color": "#cfe0ee",
+        "circle-opacity": 0.45,
+        "circle-stroke-width": 1,
+        "circle-stroke-color": "#0b1117",
+      },
+    });
+
+    map.addLayer({
+      id: "settlement-labels",
+      type: "symbol",
+      source: "settlements",
+      "source-layer": "settlements",
+      minzoom: 7,
+      layout: {
+        "text-field": ["coalesce", ["get", "name"], ""],
+        "text-size": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          7,
+          10,
+          12,
+          13,
+        ],
+        "text-offset": [0, 0.8],
+        "text-anchor": "top",
+      },
+      paint: {
+        "text-color": "#dbe6ef",
+        "text-halo-color": "#0b1117",
+        "text-halo-width": 1.2,
+      },
+    });
+
+    map.on("click", "powerlines", (event) => {
+      const feature = event.features && event.features[0];
+      if (!feature) return;
+      const voltage = feature.properties && feature.properties.voltage_kv;
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(event.lngLat)
+        .setHTML(`<strong>ЛЭП</strong><br>Напряжение: ${voltage ? voltage + " кВ" : "—"}`)
+        .addTo(map);
     });
 
     map.on("click", "streams", (event) => {

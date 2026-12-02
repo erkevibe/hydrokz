@@ -40,6 +40,9 @@ async fn main() -> anyhow::Result<()> {
         .route("/health", get(health))
         .route("/api/stats", get(stats))
         .route("/tiles/streams/{z}/{x}/{y}", get(streams_tile))
+        .route("/tiles/powerlines/{z}/{x}/{y}", get(powerlines_tile))
+        .route("/tiles/roads/{z}/{x}/{y}", get(roads_tile))
+        .route("/tiles/settlements/{z}/{x}/{y}", get(settlements_tile))
         .route("/sse/results", get(sse_results))
         .nest_service("/static", ServeDir::new(cfg.static_dir.clone()))
         .layer(TraceLayer::new_for_http())
@@ -92,21 +95,27 @@ async fn stats(State(state): State<AppState>) -> impl IntoResponse {
         );
     };
 
-    let row = sqlx::query_as::<_, (i64, i64)>(
+    let row = sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(
         "SELECT
             (SELECT count(*) FROM hydro.streams) AS streams,
-            (SELECT count(*) FROM sites.candidates) AS candidates",
+            (SELECT count(*) FROM sites.candidates) AS candidates,
+            (SELECT count(*) FROM ref.powerlines) AS powerlines,
+            (SELECT count(*) FROM ref.roads) AS roads,
+            (SELECT count(*) FROM ref.settlements) AS settlements",
     )
     .fetch_one(&pool)
     .await;
 
     match row {
-        Ok((streams, candidates)) => (
+        Ok((streams, candidates, powerlines, roads, settlements)) => (
             StatusCode::OK,
             Json(json!({
                 "db": "up",
                 "streams": streams,
                 "candidates": candidates,
+                "powerlines": powerlines,
+                "roads": roads,
+                "settlements": settlements,
             })),
         ),
         Err(error) => {
@@ -127,7 +136,8 @@ async fn streams_tile(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
 
-    let result = sqlx::query_scalar::<_, Vec<u8>>(
+    render_tile(
+        &pool,
         "WITH bounds AS (
             SELECT ST_TileEnvelope($1, $2, $3) AS geom
         ), mvt AS (
@@ -148,12 +158,105 @@ async fn streams_tile(
         SELECT COALESCE(ST_AsMVT(mvt.*, 'streams', 4096, 'geom'), ''::bytea)
         FROM mvt
         WHERE geom IS NOT NULL",
+        z,
+        x,
+        y,
     )
-    .bind(z)
-    .bind(x)
-    .bind(y)
-    .fetch_one(&pool)
-    .await;
+    .await
+}
+
+async fn powerlines_tile(
+    State(state): State<AppState>,
+    Path((z, x, y)): Path<(i32, i32, i32)>,
+) -> Response {
+    let Some(pool) = state.db else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    render_tile(
+        &pool,
+        "WITH bounds AS (
+            SELECT ST_TileEnvelope($1, $2, $3) AS geom
+        ), mvt AS (
+            SELECT ST_AsMVTGeom(ST_Transform(p.geom, 3857), b.geom, 4096, 64, true) AS geom,
+                   p.voltage_kv
+            FROM ref.powerlines p, bounds b
+            WHERE p.geom && ST_Transform(b.geom, 4326)
+        )
+        SELECT COALESCE(ST_AsMVT(mvt.*, 'powerlines', 4096, 'geom'), ''::bytea)
+        FROM mvt
+        WHERE geom IS NOT NULL",
+        z,
+        x,
+        y,
+    )
+    .await
+}
+
+async fn roads_tile(
+    State(state): State<AppState>,
+    Path((z, x, y)): Path<(i32, i32, i32)>,
+) -> Response {
+    let Some(pool) = state.db else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    render_tile(
+        &pool,
+        "WITH bounds AS (
+            SELECT ST_TileEnvelope($1, $2, $3) AS geom
+        ), mvt AS (
+            SELECT ST_AsMVTGeom(ST_Transform(r.geom, 3857), b.geom, 4096, 64, true) AS geom,
+                   r.highway
+            FROM ref.roads r, bounds b
+            WHERE r.geom && ST_Transform(b.geom, 4326)
+        )
+        SELECT COALESCE(ST_AsMVT(mvt.*, 'roads', 4096, 'geom'), ''::bytea)
+        FROM mvt
+        WHERE geom IS NOT NULL",
+        z,
+        x,
+        y,
+    )
+    .await
+}
+
+async fn settlements_tile(
+    State(state): State<AppState>,
+    Path((z, x, y)): Path<(i32, i32, i32)>,
+) -> Response {
+    let Some(pool) = state.db else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    render_tile(
+        &pool,
+        "WITH bounds AS (
+            SELECT ST_TileEnvelope($1, $2, $3) AS geom
+        ), mvt AS (
+            SELECT ST_AsMVTGeom(ST_Transform(s.geom, 3857), b.geom, 4096, 64, true) AS geom,
+                   s.name, s.population, s.place
+            FROM ref.settlements s, bounds b
+            WHERE s.geom && ST_Transform(b.geom, 4326)
+              AND ($1 > 5 OR s.place IN ('city', 'town'))
+        )
+        SELECT COALESCE(ST_AsMVT(mvt.*, 'settlements', 4096, 'geom'), ''::bytea)
+        FROM mvt
+        WHERE geom IS NOT NULL",
+        z,
+        x,
+        y,
+    )
+    .await
+}
+
+async fn render_tile(pool: &sqlx::PgPool, sql: &str, z: i32, x: i32, y: i32) -> Response {
+    let result = sqlx::query_scalar::<_, Vec<u8>>(sql)
+        .bind(z)
+        .bind(x)
+        .bind(y)
+        .fetch_one(pool)
+        .await;
 
     match result {
         Ok(bytes) => (
@@ -162,7 +265,7 @@ async fn streams_tile(
         )
             .into_response(),
         Err(error) => {
-            tracing::error!(%error, z, x, y, "stream tile query failed");
+            tracing::error!(%error, z, x, y, "tile query failed");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
