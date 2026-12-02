@@ -8,6 +8,10 @@ use sqlx::{PgPool, Postgres, QueryBuilder};
 
 struct StreamRow {
     wkt: String,
+    hydriv_id: Option<i64>,
+    next_down: Option<i64>,
+    dist_dn_km: Option<f64>,
+    main_riv: Option<i64>,
     strahler: Option<i16>,
     area_km2: Option<f64>,
     q_mean: Option<f64>,
@@ -73,6 +77,10 @@ pub async fn run(cfg: &Config) -> Result<()> {
 
         rows.push(StreamRow {
             wkt: polyline_wkt(&polyline),
+            hydriv_id: number(&record, "HYRIV_ID").map(|v| v as i64),
+            next_down: number(&record, "NEXT_DOWN").map(|v| v as i64),
+            dist_dn_km: number(&record, "DIST_DN_KM"),
+            main_riv: number(&record, "MAIN_RIV").map(|v| v as i64),
             strahler: number(&record, "ORD_STRA").map(|v| v as i16),
             area_km2: number(&record, "UPLAND_SKM"),
             q_mean: number(&record, "DIS_AV_CMS"),
@@ -109,13 +117,17 @@ pub async fn run(cfg: &Config) -> Result<()> {
 async fn insert_batch(pool: &PgPool, rows: &[StreamRow]) -> Result<()> {
     let mut builder = QueryBuilder::<Postgres>::new(
         "INSERT INTO hydro.streams \
-         (geom, strahler, area_km2, q_mean, q90, slope, length_m, transboundary) ",
+         (geom, hydriv_id, next_down, dist_dn_km, main_riv, strahler, area_km2, q_mean, q90, slope, length_m, transboundary) ",
     );
 
     builder.push_values(rows, |mut b, row| {
         b.push("ST_GeomFromText(");
         b.push_bind_unseparated(row.wkt.clone());
         b.push_unseparated(", 4326)");
+        b.push_bind(row.hydriv_id);
+        b.push_bind(row.next_down);
+        b.push_bind(row.dist_dn_km);
+        b.push_bind(row.main_riv);
         b.push_bind(row.strahler);
         b.push_bind(row.area_km2);
         b.push_bind(row.q_mean);

@@ -2,6 +2,7 @@ use anyhow::Context;
 use clap::{Parser, Subcommand};
 use hydrokz_common::{db, Config};
 
+mod hydrology;
 mod ingest;
 mod raster;
 
@@ -63,7 +64,9 @@ async fn main() -> anyhow::Result<()> {
         Command::Ingest { target } => {
             ingest::run(&cfg, &target).await?;
         }
-        Command::Hydrology => stub("M2", "hydrology build"),
+        Command::Hydrology => {
+            hydrology::run(&cfg).await?;
+        }
         Command::Candidates { limit } => {
             stub("M3", &format!("candidates generate (limit={limit})"))
         }

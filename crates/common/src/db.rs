@@ -23,6 +23,9 @@ pub async fn try_connect(database_url: &str) -> Option<PgPool> {
 }
 
 /// Apply embedded migrations.
+///
+/// Migrations are embedded at compile time; adding a new file requires
+/// rebuilding this crate (`cargo clean -p hydrokz-common`).
 pub async fn migrate(pool: &PgPool) -> Result<()> {
     sqlx::migrate!("../../migrations").run(pool).await?;
     tracing::info!("migrations applied");

@@ -68,6 +68,76 @@ impl Grid {
             data: vec![nodata; len],
         }
     }
+
+    pub fn sample(&self, lon: f64, lat: f64) -> Option<f32> {
+        if lon < self.geo.x0 || lat > self.geo.y0 {
+            return None;
+        }
+        let col = ((lon - self.geo.x0) / self.geo.sx).floor() as i64;
+        let row = ((self.geo.y0 - lat) / self.geo.sy).floor() as i64;
+        if col < 0 || row < 0 || col >= self.width as i64 || row >= self.height as i64 {
+            return None;
+        }
+        let value = self.data[row as usize * self.width as usize + col as usize];
+        if value == self.nodata || value.is_nan() {
+            None
+        } else {
+            Some(value)
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct GridMetaFile {
+    width: u32,
+    height: u32,
+    x0: f64,
+    y0: f64,
+    sx: f64,
+    sy: f64,
+    nodata: f32,
+}
+
+/// Load a grid previously written by [`write_grid`].
+pub fn load_grid(dir: &Path, name: &str) -> Result<Grid> {
+    let meta_path = dir.join(format!("{name}.json"));
+    let bin_path = dir.join(format!("{name}.f32"));
+
+    let meta: GridMetaFile = serde_json::from_slice(
+        &std::fs::read(&meta_path).with_context(|| format!("read {}", meta_path.display()))?,
+    )
+    .with_context(|| format!("parse {}", meta_path.display()))?;
+
+    let bytes = std::fs::read(&bin_path).with_context(|| format!("read {}", bin_path.display()))?;
+    let cells = meta.width as usize * meta.height as usize;
+    if bytes.len() != cells * 4 {
+        anyhow::bail!(
+            "unexpected raster size for {}: {} bytes, expected {}",
+            bin_path.display(),
+            bytes.len(),
+            cells * 4
+        );
+    }
+
+    let data = bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| f32::from_le_bytes(*chunk))
+        .collect();
+
+    Ok(Grid {
+        width: meta.width,
+        height: meta.height,
+        geo: GeoTransform {
+            x0: meta.x0,
+            y0: meta.y0,
+            sx: meta.sx,
+            sy: meta.sy,
+        },
+        nodata: meta.nodata,
+        data,
+    })
 }
 
 #[derive(Serialize)]
