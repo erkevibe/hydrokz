@@ -6,6 +6,7 @@ mod candidates;
 mod hydrology;
 mod ingest;
 mod raster;
+mod refine;
 
 #[derive(Parser)]
 #[command(
@@ -71,7 +72,9 @@ async fn main() -> anyhow::Result<()> {
         Command::Candidates { limit } => {
             candidates::run(&cfg, limit).await?;
         }
-        Command::Refine { top } => stub("M4", &format!("refine top {top} on GLO-30")),
+        Command::Refine { top } => {
+            refine::run(&cfg, top).await?;
+        }
         Command::Score => stub("M5", "score candidates"),
         Command::Validate => stub("M5", "validate against existing HPPs"),
         Command::RasterInfo { path } => {

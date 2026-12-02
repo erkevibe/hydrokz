@@ -205,6 +205,25 @@ try {
         .addTo(map);
     });
 
+    map.addSource("reservoirs", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/reservoirs/{z}/{x}/{y}`],
+      minzoom: 5,
+      maxzoom: 14,
+    });
+
+    map.addLayer({
+      id: "reservoirs",
+      type: "fill",
+      source: "reservoirs",
+      "source-layer": "reservoirs",
+      paint: {
+        "fill-color": "#3a9bd1",
+        "fill-opacity": 0.35,
+        "fill-outline-color": "#7fd1e8",
+      },
+    });
+
     map.addSource("candidates", {
       type: "vector",
       tiles: [`${window.location.origin}/tiles/candidates/{z}/{x}/{y}`],
@@ -259,6 +278,8 @@ try {
       const q = props.q_design != null ? Number(props.q_design).toFixed(1) : "—";
       const score = props.score_total != null ? Math.round(Number(props.score_total)) : "—";
       const grid = props.dist_grid_km != null ? Number(props.dist_grid_km).toFixed(1) : "—";
+      const reservoir =
+        props.reservoir_ha != null ? Number(props.reservoir_ha).toFixed(1) + " га" : "—";
       new maplibregl.Popup({ closeButton: true })
         .setLngLat(event.lngLat)
         .setHTML(
@@ -266,6 +287,7 @@ try {
             `Мощность: ${p} МВт<br>` +
             `Напор: ${head} м · Расход: ${q} м³/с<br>` +
             `До ЛЭП: ${grid} км<br>` +
+            `Водохранилище (10 м): ${reservoir}<br>` +
             `Скор: ${score}`
         )
         .addTo(map);
