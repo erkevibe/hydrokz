@@ -57,7 +57,9 @@ async fn main() -> anyhow::Result<()> {
         }
         Command::Ingest { target } => stub("M1", &format!("ingest {target}")),
         Command::Hydrology => stub("M2", "hydrology build"),
-        Command::Candidates { limit } => stub("M3", &format!("candidates generate (limit={limit})")),
+        Command::Candidates { limit } => {
+            stub("M3", &format!("candidates generate (limit={limit})"))
+        }
         Command::Refine { top } => stub("M4", &format!("refine top {top} on GLO-30")),
         Command::Score => stub("M5", "score candidates"),
         Command::Validate => stub("M5", "validate against existing HPPs"),

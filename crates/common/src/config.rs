@@ -15,9 +15,8 @@ impl Config {
     pub fn from_env() -> Result<Self> {
         dotenvy::dotenv().ok();
 
-        let database_url = env::var("DATABASE_URL").unwrap_or_else(|_| {
-            "postgres://hydrokz:hydrokz@localhost:5432/hydrokz".to_string()
-        });
+        let database_url = env::var("DATABASE_URL")
+            .unwrap_or_else(|_| "postgres://hydrokz:hydrokz@localhost:5432/hydrokz".to_string());
 
         if database_url.trim().is_empty() {
             return Err(Error::Config("DATABASE_URL must not be empty".into()));

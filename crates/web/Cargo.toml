@@ -3,6 +3,7 @@ name = "hydrokz-web"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
 
 [[bin]]
 name = "hydrokz-web"
