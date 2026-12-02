@@ -1,0 +1,23 @@
+[package]
+name = "hydrokz-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "hydrokz-web"
+path = "src/main.rs"
+
+[dependencies]
+hydrokz-common = { path = "../common" }
+anyhow.workspace = true
+axum.workspace = true
+datastar.workspace = true
+dotenvy.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,79 @@
+use anyhow::Context;
+use clap::{Parser, Subcommand};
+use hydrokz_common::{db, Config};
+
+#[derive(Parser)]
+#[command(
+    name = "hydrokz-worker",
+    version,
+    about = "HydroKZ offline data pipeline (ingest, hydrology, candidates, scoring)"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Apply database migrations.
+    Migrate,
+    /// Download and load source layers (all|dem|osm|protected|dams|atlas).
+    Ingest {
+        #[arg(default_value = "all")]
+        target: String,
+    },
+    /// Build DEM hydrology: depression filling, flow direction, accumulation, streams.
+    Hydrology,
+    /// Generate ranked candidate sites from the stream network.
+    Candidates {
+        #[arg(long, default_value_t = 500)]
+        limit: usize,
+    },
+    /// Refine the top candidates on Copernicus GLO-30 and estimate reservoirs.
+    Refine {
+        #[arg(long, default_value_t = 200)]
+        top: usize,
+    },
+    /// Compute multi-criteria scores and exclusions.
+    Score,
+    /// Validate results against existing hydropower plants.
+    Validate,
+}
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    init_tracing();
+
+    let cli = Cli::parse();
+    let cfg = Config::from_env()?;
+
+    match cli.command {
+        Command::Migrate => {
+            let pool = db::connect(&cfg.database_url)
+                .await
+                .context("connect to database")?;
+            db::migrate(&pool).await.context("apply migrations")?;
+            println!("migrations applied");
+        }
+        Command::Ingest { target } => stub("M1", &format!("ingest {target}")),
+        Command::Hydrology => stub("M2", "hydrology build"),
+        Command::Candidates { limit } => stub("M3", &format!("candidates generate (limit={limit})")),
+        Command::Refine { top } => stub("M4", &format!("refine top {top} on GLO-30")),
+        Command::Score => stub("M5", "score candidates"),
+        Command::Validate => stub("M5", "validate against existing HPPs"),
+    }
+
+    Ok(())
+}
+
+fn init_tracing() {
+    use tracing_subscriber::EnvFilter;
+
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    tracing_subscriber::fmt().with_env_filter(filter).init();
+}
+
+fn stub(stage: &str, task: &str) {
+    tracing::info!(stage, task, "not implemented yet");
+    println!("[{stage}] {task}: запланировано, см. docs/methodology.md");
+}

@@ -1,0 +1,35 @@
+name: hydrokz
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: hydrokz
+      POSTGRES_PASSWORD: hydrokz
+      POSTGRES_DB: hydrokz
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hydrokz -d hydrokz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    profiles: ["full"]
+    build: .
+    environment:
+      DATABASE_URL: postgres://hydrokz:hydrokz@db:5432/hydrokz
+      BIND_ADDR: 0.0.0.0:8080
+      STATIC_DIR: /app/static
+      RUST_LOG: info,hydrokz_web=info
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

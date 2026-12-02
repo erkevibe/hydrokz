@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HydroKZ — скрининг створов ГЭС</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js"></script>
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <div id="app">
+    <aside class="panel">
+      <header class="brand">
+        <h1>HydroKZ</h1>
+        <span class="tag">скрининг створов ГЭС</span>
+      </header>
+
+      <section class="filters">
+        <h2>Фильтры</h2>
+        <label class="field">
+          <span>Регион</span>
+          <select disabled>
+            <option>Казахстан</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Мин. мощность, МВт</span>
+          <input type="range" min="0" max="100" value="1" disabled>
+        </label>
+        <label class="field">
+          <span>Только вне ООПТ</span>
+          <input type="checkbox" checked disabled>
+        </label>
+        <button class="primary" data-on:click="@get('/sse/results')">
+          Проверить бэкенд
+        </button>
+      </section>
+
+      <section id="results" class="results">
+        <p class="muted">Кандидаты появятся после загрузки данных (этапы M1–M3).</p>
+      </section>
+
+      <footer class="status" id="status">
+        <span class="dot"></span>
+        <span id="status-text">проверка соединения…</span>
+      </footer>
+    </aside>
+
+    <main id="map" aria-label="Карта Казахстана"></main>
+  </div>
+</body>
+</html>
