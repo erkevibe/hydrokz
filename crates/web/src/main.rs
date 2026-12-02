@@ -43,6 +43,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/tiles/powerlines/{z}/{x}/{y}", get(powerlines_tile))
         .route("/tiles/roads/{z}/{x}/{y}", get(roads_tile))
         .route("/tiles/settlements/{z}/{x}/{y}", get(settlements_tile))
+        .route("/tiles/candidates/{z}/{x}/{y}", get(candidates_tile))
         .route("/sse/results", get(sse_results))
         .nest_service("/static", ServeDir::new(cfg.static_dir.clone()))
         .layer(TraceLayer::new_for_http())
@@ -241,6 +242,36 @@ async fn settlements_tile(
               AND ($1 > 5 OR s.place IN ('city', 'town'))
         )
         SELECT COALESCE(ST_AsMVT(mvt.*, 'settlements', 4096, 'geom'), ''::bytea)
+        FROM mvt
+        WHERE geom IS NOT NULL",
+        z,
+        x,
+        y,
+    )
+    .await
+}
+
+async fn candidates_tile(
+    State(state): State<AppState>,
+    Path((z, x, y)): Path<(i32, i32, i32)>,
+) -> Response {
+    let Some(pool) = state.db else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+
+    render_tile(
+        &pool,
+        "WITH bounds AS (
+            SELECT ST_TileEnvelope($1, $2, $3) AS geom
+        ), mvt AS (
+            SELECT ST_AsMVTGeom(ST_Transform(c.geom, 3857), b.geom, 4096, 64, true) AS geom,
+                   c.id, c.p_inst_mw, c.p_firm_mw, c.h_net_m, c.q_design,
+                   c.score_total, c.dist_grid_km
+            FROM sites.candidates c, bounds b
+            WHERE c.geom && ST_Transform(b.geom, 4326)
+              AND c.status IN ('raw', 'candidate')
+        )
+        SELECT COALESCE(ST_AsMVT(mvt.*, 'candidates', 4096, 'geom'), ''::bytea)
         FROM mvt
         WHERE geom IS NOT NULL",
         z,

@@ -205,6 +205,72 @@ try {
         .addTo(map);
     });
 
+    map.addSource("candidates", {
+      type: "vector",
+      tiles: [`${window.location.origin}/tiles/candidates/{z}/{x}/{y}`],
+      minzoom: 3,
+      maxzoom: 12,
+    });
+
+    map.addLayer({
+      id: "candidates",
+      type: "circle",
+      source: "candidates",
+      "source-layer": "candidates",
+      paint: {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["get", "p_inst_mw"],
+          0,
+          4,
+          10,
+          7,
+          50,
+          11,
+          500,
+          16,
+        ],
+        "circle-color": [
+          "interpolate",
+          ["linear"],
+          ["get", "score_total"],
+          0,
+          "#d9534f",
+          50,
+          "#e0a458",
+          70,
+          "#8fd6b0",
+          90,
+          "#35c2a2",
+        ],
+        "circle-opacity": 0.88,
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": "#0b1117",
+      },
+    });
+
+    map.on("click", "candidates", (event) => {
+      const feature = event.features && event.features[0];
+      if (!feature) return;
+      const props = feature.properties || {};
+      const p = props.p_inst_mw != null ? Number(props.p_inst_mw).toFixed(1) : "—";
+      const head = props.h_net_m != null ? Math.round(Number(props.h_net_m)) : "—";
+      const q = props.q_design != null ? Number(props.q_design).toFixed(1) : "—";
+      const score = props.score_total != null ? Math.round(Number(props.score_total)) : "—";
+      const grid = props.dist_grid_km != null ? Number(props.dist_grid_km).toFixed(1) : "—";
+      new maplibregl.Popup({ closeButton: true })
+        .setLngLat(event.lngLat)
+        .setHTML(
+          `<strong>Кандидат ГЭС</strong><br>` +
+            `Мощность: ${p} МВт<br>` +
+            `Напор: ${head} м · Расход: ${q} м³/с<br>` +
+            `До ЛЭП: ${grid} км<br>` +
+            `Скор: ${score}`
+        )
+        .addTo(map);
+    });
+
     map.on("click", "streams", (event) => {
       const feature = event.features && event.features[0];
       if (!feature) return;
