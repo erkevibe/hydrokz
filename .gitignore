@@ -1,6 +1,7 @@
 /target
 /data/*
 !/data/README.md
+/backups
 /.env
 *.log
 *.pem

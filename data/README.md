@@ -20,3 +20,15 @@ cargo run -p hydrokz-worker -- refine --top 200
 ```
 
 Удалить и пересоздать можно в любой момент: `Remove-Item data -Recurse`.
+
+## Как сохранить
+
+`data/raw` — это скачанное; `data/extracted` и `data/processed` — производные,
+их можно пересоздать. Для архива с контрольной суммой:
+
+```powershell
+.\scripts\backup-data.ps1
+.\scripts\backup-data.ps1 -WithoutGlo30
+```
+
+Подробно — `docs/data-backup.md`.

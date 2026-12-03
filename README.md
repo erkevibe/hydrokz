@@ -108,6 +108,8 @@ docker compose --profile full up --build
 ## Данные и перенос
 
 - `data/` не хранится в git: это ~4–6 ГБ исходников, распаковки и кэша GLO-30.
+  Как сохранить/перенести без повторной загрузки — `docs/data-backup.md`
+  и скрипты `scripts/backup-data.ps1` / `restore-data.ps1`.
 - База в Docker-томе `hydrokz_pgdata`; на новом ПК её проще пересоздать
   через `bootstrap`.
 - Чтобы не скачивать данные повторно, скопируйте папку `data/` рядом с репозиторием.
