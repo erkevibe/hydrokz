@@ -333,7 +333,7 @@ try {
       const props = feature.properties || {};
       const q = props.q_mean != null ? Number(props.q_mean).toFixed(1) : "—";
       const area = props.area_km2 != null ? Math.round(Number(props.area_km2)).toLocaleString("ru-RU") : "—";
-      new maplibregl.Popup({ closeButton: true })
+      new maplibregl.Popup({ closeButton: true, className: "hydrokz-popup" })
         .setLngLat(event.lngLat)
         .setHTML(
           `<strong>Гидросеть</strong><br>` +
@@ -348,7 +348,7 @@ try {
       const feature = event.features && event.features[0];
       if (!feature) return;
       const voltage = feature.properties && feature.properties.voltage_kv;
-      new maplibregl.Popup({ closeButton: true })
+      new maplibregl.Popup({ closeButton: true, className: "hydrokz-popup" })
         .setLngLat(event.lngLat)
         .setHTML(`<strong>ЛЭП</strong><br>Напряжение: ${voltage ? voltage + " кВ" : "—"}`)
         .addTo(map);
@@ -360,7 +360,7 @@ try {
       const props = feature.properties || {};
       const capacity =
         props.capacity_mw != null ? Number(props.capacity_mw).toFixed(0) + " МВт" : "—";
-      new maplibregl.Popup({ closeButton: true })
+      new maplibregl.Popup({ closeButton: true, className: "hydrokz-popup" })
         .setLngLat(event.lngLat)
         .setHTML(`<strong>${props.name || "ГЭС"}</strong><br>Мощность: ${capacity}`)
         .addTo(map);
@@ -380,7 +380,7 @@ try {
       const protectedKm =
         props.dist_protected_km != null ? Number(props.dist_protected_km).toFixed(1) : "—";
       const inProtected = props.protected_overlap ? "да" : "нет";
-      new maplibregl.Popup({ closeButton: true })
+      new maplibregl.Popup({ closeButton: true, className: "hydrokz-popup" })
         .setLngLat(event.lngLat)
         .setHTML(
           `<strong>Кандидат ГЭС</strong><br>` +

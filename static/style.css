@@ -188,6 +188,38 @@ button.primary:hover { filter: brightness(1.08); }
 
 #map { min-width: 0; min-height: 0; }
 
+/* MapLibre popups follow the dark UI theme. */
+.hydrokz-popup .maplibregl-popup-content {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+.hydrokz-popup .maplibregl-popup-content strong {
+  color: #ffffff;
+}
+
+.hydrokz-popup .maplibregl-popup-close-button {
+  color: var(--muted);
+  font-size: 18px;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+
+.hydrokz-popup .maplibregl-popup-close-button:hover {
+  color: var(--text);
+  background: transparent;
+}
+
+.hydrokz-popup .maplibregl-popup-tip {
+  display: none;
+}
+
 .filters .field.checkbox {
   display: flex;
   align-items: center;
