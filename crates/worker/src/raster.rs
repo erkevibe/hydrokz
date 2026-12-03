@@ -412,3 +412,24 @@ pub fn write_grid(
     std::fs::write(&meta_path, serde_json::to_vec_pretty(&meta)?)?;
     Ok(meta)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grid_snaps_outward_and_covers_bbox() {
+        let bbox = Bbox {
+            min_lon: 46.0,
+            min_lat: 40.0,
+            max_lon: 46.01,
+            max_lat: 40.01,
+        };
+        let grid = grid_for_bbox_xy(bbox, 1.0 / 3600.0, 1.0 / 3600.0, -9999.0);
+
+        assert!(grid.width >= 36);
+        assert!(grid.height >= 36);
+        assert!(grid.geo.x0 <= bbox.min_lon + 1e-12);
+        assert!(grid.geo.y0 >= bbox.max_lat - 1e-12);
+    }
+}

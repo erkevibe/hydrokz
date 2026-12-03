@@ -238,3 +238,16 @@ pub async fn run(cfg: &Config) -> Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::drop_fraction;
+
+    #[test]
+    fn drop_fraction_interpolates_and_clamps() {
+        assert!((drop_fraction(100.0, 50.0, 10.0, 5.0) - 25.0).abs() < 1e-9);
+        assert!((drop_fraction(100.0, 50.0, 10.0, 20.0) - 50.0).abs() < 1e-9);
+        assert!(drop_fraction(100.0, 50.0, 0.0, 5.0).abs() < 1e-9);
+        assert!(drop_fraction(100.0, 150.0, 10.0, 5.0).abs() < 1e-9);
+    }
+}

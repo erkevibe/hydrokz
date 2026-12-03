@@ -1,5 +1,11 @@
 # HydroKZ
 
+[![CI](https://github.com/erkevibe/hydrokz/actions/workflows/ci.yml/badge.svg)](https://github.com/erkevibe/hydrokz/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-1.89%2B-orange.svg)](https://www.rust-lang.org/)
+
+**Демо:** [презентация](https://erkevibe.github.io/hydrokz/) · [релизы](https://github.com/erkevibe/hydrokz/releases) · [инструкция](docs/user-guide.md)
+
 Сервис скрининга створов для ГЭС в Казахстане по открытым данным: DEM-гидрология,
 расход, напор, инфраструктура, ООПТ и ранжирование. Rust + Datastar + PostGIS + MapLibre.
 
@@ -154,6 +160,7 @@ cargo run -p hydrokz-worker -- validate
 - `docs/data-sources.md` — источники, лицензии, особенности.
 - `docs/validation.md` — методика и результаты проверки.
 - `docs/troubleshooting.md` — типовые ошибки.
+- `CHANGELOG.md` — история версий.
 - `AGENTS.md` — правила для ИИ-агентов и разработчиков.
 
 ## Ограничения

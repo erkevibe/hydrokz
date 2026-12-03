@@ -11,6 +11,7 @@
 - [Troubleshooting](troubleshooting.md)
 - [Резервное копирование данных](data-backup.md)
 - [Отчёт валидации](validation-report.md)
+- [Release notes v0.1.0](release-notes-v0.1.0.md)
 - [Презентация](../static/presentation.html) — 5 слайдов, автор DigitalEgizLab
 
 Правила для разработчиков и ИИ-агентов — в корневом `AGENTS.md`.

@@ -934,3 +934,71 @@ fn init_tracing() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(id: i64, power: f64, grid: Option<f64>, protected: bool) -> Candidate {
+        Candidate {
+            id,
+            lon: 70.0,
+            lat: 48.0,
+            p_inst_mw: Some(power),
+            p_firm_mw: Some(power * 0.2),
+            h_net_m: Some(10.0),
+            q_design: Some(100.0),
+            q90: Some(15.0),
+            e_gwh: Some(100.0),
+            reservoir_ha: Some(10.0),
+            dist_grid_km: grid,
+            dist_road_km: Some(2.0),
+            dist_settlement_km: Some(5.0),
+            dist_protected_km: Some(3.0),
+            protected_overlap: protected,
+            score_technical: Some(80.0),
+            score_economic: Some(70.0),
+            score_ecological: Some(60.0),
+            score_social: Some(50.0),
+            status: "candidate".to_string(),
+            confidence: Some("medium".to_string()),
+        }
+    }
+
+    #[test]
+    fn preset_weights_are_normalized() {
+        for preset in ["balanced", "maxPower", "minImpact", "grid"] {
+            let sum: f64 = weights(preset).iter().sum();
+            assert!((sum - 1.0).abs() < 1e-9, "{preset} sums to {sum}");
+        }
+    }
+
+    #[test]
+    fn total_is_weighted_sum() {
+        let candidate = sample(1, 10.0, Some(2.0), false);
+        let expected = 0.35 * 80.0 + 0.30 * 70.0 + 0.20 * 60.0 + 0.15 * 50.0;
+        let actual = total(&candidate, &weights("balanced"));
+        assert!((actual - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn filters_apply_power_grid_and_protection() {
+        let rows = vec![
+            sample(1, 50.0, Some(3.0), false),
+            sample(2, 50.0, Some(20.0), false),
+            sample(3, 50.0, Some(3.0), true),
+            sample(4, 5.0, Some(3.0), false),
+        ];
+        let filters = Filters {
+            min_power: Some(10.0),
+            max_grid: Some(10.0),
+            include_protected: Some(false),
+            preset: Some("balanced".to_string()),
+            limit: None,
+        };
+
+        let filtered = filter_candidates(rows, &filters);
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(filtered[0].id, 1);
+    }
+}
