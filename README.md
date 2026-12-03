@@ -1,6 +1,5 @@
 # HydroKZ
 
-[![CI](https://github.com/erkevibe/hydrokz/actions/workflows/ci.yml/badge.svg)](https://github.com/erkevibe/hydrokz/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-1.89%2B-orange.svg)](https://www.rust-lang.org/)
 
