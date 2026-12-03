@@ -144,6 +144,8 @@ cargo run -p hydrokz-worker -- validate
 
 ## Документация
 
+- `docs/user-guide.md` — инструкция пользователя: экран, фильтры, карточки,
+  примеры.
 - `docs/setup.md` — установка и запуск на Windows/Linux/macOS.
 - `docs/architecture.md` — устройство, данные, алгоритмы, схема БД.
 - `docs/api.md` — HTTP API и MVT.

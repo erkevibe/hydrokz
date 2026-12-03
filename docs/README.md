@@ -1,6 +1,7 @@
 # Документация HydroKZ
 
 - [Установка и запуск](setup.md)
+- [Инструкция пользователя](user-guide.md)
 - [Архитектура](architecture.md)
 - [HTTP API](api.md)
 - [Методика](methodology.md)
