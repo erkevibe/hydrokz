@@ -9,5 +9,6 @@
 - [Валидация](validation.md)
 - [Troubleshooting](troubleshooting.md)
 - [Отчёт валидации](validation-report.md)
+- [Презентация](../static/presentation.html) — 5 слайдов, автор DigitalEgizLab
 
 Правила для разработчиков и ИИ-агентов — в корневом `AGENTS.md`.

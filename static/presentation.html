@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="DigitalEgizLab">
+<title>HydroKZ — презентация · DigitalEgizLab</title>
+<style>
+  :root {
+    --bg: #070b10;
+    --panel: #0e1721;
+    --panel-2: #111d28;
+    --line: #22303d;
+    --text: #e6eef6;
+    --muted: #8da0b3;
+    --accent: #35c2a2;
+    --accent-2: #1d7f6b;
+    --warm: #e0a458;
+    --danger: #e05a47;
+    --blue: #3a9bd1;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+
+  body {
+    background:
+      radial-gradient(1200px 700px at 85% -10%, rgba(53, 194, 162, 0.10), transparent 60%),
+      radial-gradient(900px 600px at -10% 100%, rgba(224, 164, 88, 0.06), transparent 55%),
+      var(--bg);
+  }
+
+  .deck { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(16px, 2.6vh, 30px);
+    padding: clamp(26px, 5vw, 72px) clamp(24px, 6vw, 100px);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(48px);
+    transition: opacity .45s ease, transform .45s ease, visibility .45s;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 64px 64px;
+    background-position: center;
+  }
+
+  .slide::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 78% 6%, rgba(53, 194, 162, 0.08), transparent 48%),
+      radial-gradient(ellipse at 8% 94%, rgba(224, 164, 88, 0.05), transparent 45%);
+    pointer-events: none;
+  }
+
+  .slide > * { position: relative; z-index: 1; }
+  .slide.active { opacity: 1; visibility: visible; transform: none; }
+
+  .topbar {
+    position: absolute;
+    top: clamp(18px, 3vw, 34px);
+    left: clamp(24px, 6vw, 100px);
+    right: clamp(24px, 6vw, 100px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .topbar .author-chip {
+    color: var(--accent);
+    border: 1px solid rgba(53, 194, 162, .35);
+    background: rgba(53, 194, 162, .07);
+    padding: 5px 9px;
+    border-radius: 999px;
+    letter-spacing: .1em;
+  }
+
+  .counter {
+    position: absolute;
+    top: clamp(18px, 3vw, 34px);
+    right: clamp(24px, 6vw, 100px);
+    display: none;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  h1, h2, h3, p { margin: 0; }
+
+  .display {
+    font-size: clamp(64px, 11vw, 150px);
+    line-height: .92;
+    letter-spacing: -0.045em;
+    font-weight: 800;
+  }
+
+  .display span { color: var(--accent); }
+
+  h2.title {
+    font-size: clamp(30px, 4.2vw, 58px);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    font-weight: 750;
+    max-width: 1050px;
+  }
+
+  h2.title span { color: var(--accent); }
+
+  .lead {
+    max-width: 820px;
+    font-size: clamp(15px, 1.55vw, 21px);
+    line-height: 1.5;
+    color: #b9c8d6;
+  }
+
+  .muted { color: var(--muted); }
+  .accent { color: var(--accent); }
+  .warm { color: var(--warm); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-size: 12px;
+    color: #c9d7e3;
+    border: 1px solid var(--line);
+    background: rgba(17, 29, 40, .75);
+    border-radius: 999px;
+    padding: 6px 11px;
+  }
+  .chip b { color: var(--accent); font-weight: 700; }
+
+  .cover-grid {
+    display: grid;
+    grid-template-columns: 1.1fr .9fr;
+    gap: clamp(20px, 4vw, 60px);
+    align-items: center;
+  }
+
+  .cover-art { position: relative; height: min(58vh, 520px); }
+  .cover-art svg { width: 100%; height: 100%; overflow: visible; }
+
+  .cover-foot {
+    position: absolute;
+    bottom: clamp(24px, 4vw, 46px);
+    left: clamp(24px, 6vw, 100px);
+    right: clamp(24px, 6vw, 100px);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+  }
+  .cover-foot span {
+    display: block;
+    font-size: 10px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .cover-foot b { font-size: 13px; font-weight: 600; }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .card {
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(17, 29, 40, .95), rgba(12, 21, 30, .95));
+    border-radius: 14px;
+    padding: clamp(14px, 1.8vw, 22px);
+  }
+
+  .card .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: rgba(53, 194, 162, .10);
+    border: 1px solid rgba(53, 194, 162, .25);
+    color: var(--accent);
+    font-weight: 800;
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  .card h3 { font-size: clamp(15px, 1.35vw, 19px); margin-bottom: 7px; }
+  .card p { font-size: clamp(12px, 1.05vw, 14px); line-height: 1.5; color: var(--muted); }
+
+  .callout {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border: 1px solid rgba(224, 164, 88, .28);
+    background: rgba(224, 164, 88, .06);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: clamp(13px, 1.15vw, 15px);
+    color: #e8d7bd;
+  }
+  .callout b { color: var(--warm); }
+
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+
+  .step {
+    position: relative;
+    border: 1px solid var(--line);
+    background: rgba(14, 23, 33, .9);
+    border-radius: 12px;
+    padding: 13px 12px;
+    min-height: 108px;
+  }
+  .step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -10px;
+    width: 10px;
+    height: 1px;
+    background: var(--accent-2);
+  }
+  .step span {
+    display: block;
+    font-size: 10px;
+    letter-spacing: .14em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .step b { display: block; font-size: clamp(12px, 1.1vw, 14px); line-height: 1.35; }
+  .step i {
+    display: block;
+    margin-top: 6px;
+    font-style: normal;
+    font-size: 10.5px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .step.hot { border-color: rgba(53, 194, 162, .45); background: rgba(53, 194, 162, .06); }
+  .step.hot b { color: var(--accent); }
+
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.05fr .95fr;
+    gap: clamp(18px, 3.2vw, 42px);
+    align-items: start;
+  }
+
+  .stat-list { display: grid; gap: 9px; }
+  .stat {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 9px;
+    font-size: 13px;
+  }
+  .stat span { color: var(--muted); }
+  .stat b { color: var(--text); font-weight: 650; }
+  .stat b.accent { color: var(--accent); }
+
+  .code {
+    margin-top: 4px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #09111a;
+    color: #b7e6d8;
+    padding: 11px 13px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+  }
+  .code .c { color: #5f7386; }
+
+  .product-grid {
+    display: grid;
+    grid-template-columns: 1.15fr .85fr;
+    gap: clamp(18px, 3vw, 38px);
+    align-items: center;
+  }
+
+  .mock {
+    display: flex;
+    flex-direction: column;
+    height: min(52vh, 470px);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0b131b;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
+  }
+  .mock-bar {
+    height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    background: #0d1822;
+    border-bottom: 1px solid var(--line);
+  }
+  .mock-bar i { width: 8px; height: 8px; border-radius: 50%; background: #2a3a4a; display: block; }
+  .mock-body { display: grid; grid-template-columns: 37% 63%; flex: 1; min-height: 0; }
+  .mock-side {
+    border-right: 1px solid var(--line);
+    background: #0e1721;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .mock-line { height: 8px; border-radius: 4px; background: #1a2836; }
+  .mock-line.w70 { width: 70%; }
+  .mock-line.w50 { width: 50%; }
+  .mock-field { height: 22px; border: 1px solid var(--line); border-radius: 6px; background: #111d28; }
+  .mock-cand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: #111d28;
+    padding: 7px 8px;
+    font-size: 10.5px;
+  }
+  .mock-cand b { color: var(--accent); }
+  .mock-cand em {
+    font-style: normal;
+    font-size: 9px;
+    color: var(--accent);
+    background: #12312a;
+    border-radius: 4px;
+    padding: 2px 5px;
+  }
+  .mock-map { position: relative; background: radial-gradient(circle at 60% 35%, #122434, #0a121a 70%); overflow: hidden; }
+  .mock-map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .feature-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .feature-list li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    font-size: clamp(12px, 1.05vw, 14px);
+    line-height: 1.45;
+    color: #c4d2df;
+  }
+  .feature-list li::before {
+    content: "▸";
+    color: var(--accent);
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .feature-list b { color: #fff; }
+
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+  .kpi {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: linear-gradient(180deg, rgba(17, 29, 40, .95), rgba(11, 19, 27, .95));
+    padding: 15px;
+  }
+  .kpi b { display: block; font-size: clamp(24px, 2.8vw, 38px); letter-spacing: -0.02em; }
+  .kpi span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.35; }
+  .kpi.accent b { color: var(--accent); }
+  .kpi.warm b { color: var(--warm); }
+
+  .top-list { display: grid; gap: 7px; margin-top: 4px; }
+  .top-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: rgba(17, 29, 40, .8);
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .top-item b { color: var(--accent); }
+  .top-item span { color: var(--muted); }
+
+  .limit-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .limit-grid h3 {
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .limit-grid ul { margin: 0; padding-left: 17px; display: grid; gap: 6px; }
+  .limit-grid li { font-size: 12px; line-height: 1.45; color: #b9c8d6; }
+
+  .footer {
+    position: absolute;
+    left: clamp(24px, 6vw, 100px);
+    right: clamp(24px, 6vw, 100px);
+    bottom: clamp(18px, 3vw, 30px);
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--muted);
+    letter-spacing: .06em;
+  }
+  .footer b { color: var(--accent); font-weight: 600; }
+
+  .nav {
+    position: fixed;
+    right: clamp(18px, 4vw, 42px);
+    bottom: clamp(16px, 3vw, 30px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 20;
+  }
+  .nav button {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--line);
+    background: rgba(14, 23, 33, .9);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    transition: border-color .15s, color .15s;
+  }
+  .nav button:hover { border-color: var(--accent-2); color: var(--accent); }
+  .nav .counter-text {
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 56px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dots {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: clamp(22px, 3.4vw, 38px);
+    display: flex;
+    gap: 7px;
+    z-index: 20;
+  }
+  .dots button {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 0;
+    background: #2a3a4a;
+    cursor: pointer;
+    padding: 0;
+  }
+  .dots button.active { background: var(--accent); box-shadow: 0 0 10px rgba(53, 194, 162, .5); }
+
+  .progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 2px;
+    width: 100%;
+    background: rgba(255, 255, 255, .04);
+    z-index: 30;
+  }
+  .progress span { display: block; height: 100%; width: 20%; background: var(--accent); transition: width .3s ease; }
+
+  @media (max-width: 1000px) {
+    .cover-grid, .two-col, .product-grid { grid-template-columns: 1fr; }
+    .cover-art { display: none; }
+    .grid-3, .kpis { grid-template-columns: 1fr 1fr; }
+    .pipeline { grid-template-columns: 1fr 1fr 1fr; }
+    .step::after { display: none; }
+    .mock { height: 42vh; }
+    .cover-foot { grid-template-columns: 1fr; gap: 8px; }
+    .slide { overflow-y: auto; justify-content: flex-start; padding-top: 70px; }
+    .limit-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 620px) {
+    .grid-3, .kpis, .pipeline { grid-template-columns: 1fr; }
+    .mock-body { grid-template-columns: 1fr; }
+    .mock-side { display: none; }
+    .counter, .dots { display: none; }
+  }
+
+  @media print {
+    @page { size: landscape; margin: 0; }
+    html, body { overflow: visible; background: #070b10; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .deck { height: auto; }
+    .slide {
+      position: relative;
+      opacity: 1 !important;
+      visibility: visible !important;
+      transform: none !important;
+      height: 100vh;
+      page-break-after: always;
+    }
+    .nav, .dots, .progress, .counter { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+  <!-- 1 -->
+  <section class="slide cover active">
+    <div class="topbar">
+      <span>Геоаналитика · гидроэнергетика</span>
+      <span class="author-chip">DigitalEgizLab</span>
+    </div>
+
+    <div class="cover-grid">
+      <div>
+        <p class="eyebrow">Скрининг створов ГЭС · Казахстан</p>
+        <h1 class="display">Hydro<span>KZ</span></h1>
+        <p class="lead" style="margin-top:18px">
+          Поиск перспективных створов для ГЭС по открытым данным:
+          DEM-гидрология, расход и напор, инфраструктура, ООПТ и ранжирование.
+        </p>
+        <div class="chips" style="margin-top:22px">
+          <span class="chip"><b>2,7 млн км²</b> охват</span>
+          <span class="chip"><b>259 053</b> русла</span>
+          <span class="chip"><b>979</b> кандидатов</span>
+          <span class="chip"><b>5/6</b> recall@500</span>
+        </div>
+      </div>
+
+      <div class="cover-art" aria-hidden="true">
+        <svg viewBox="0 0 560 560">
+          <defs>
+            <radialGradient id="glow" cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stop-color="#35c2a2" stop-opacity=".22"/>
+              <stop offset="100%" stop-color="#35c2a2" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="river" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#7fe3d5" stop-opacity=".9"/>
+              <stop offset="100%" stop-color="#2f7391" stop-opacity=".35"/>
+            </linearGradient>
+          </defs>
+          <circle cx="280" cy="270" r="220" fill="url(#glow)"/>
+          <g fill="none" stroke="#22303d" stroke-width="1" opacity=".9">
+            <ellipse cx="280" cy="270" rx="210" ry="160"/>
+            <ellipse cx="280" cy="270" rx="172" ry="132"/>
+            <ellipse cx="280" cy="270" rx="134" ry="102"/>
+            <ellipse cx="280" cy="270" rx="96" ry="74"/>
+          </g>
+          <path d="M120 330 C170 300 190 250 230 240 C270 230 285 190 320 178 C360 164 390 196 430 190"
+                fill="none" stroke="url(#river)" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M165 390 C200 350 215 310 255 300 C295 290 315 255 360 250 C400 245 425 265 468 268"
+                fill="none" stroke="url(#river)" stroke-width="2.2" stroke-linecap="round" opacity=".7"/>
+          <path d="M205 200 C235 225 245 260 232 292"
+                fill="none" stroke="#e0a458" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>
+          <path d="M345 330 C355 300 390 285 416 300"
+                fill="none" stroke="#e0a458" stroke-width="1.5" stroke-linecap="round" opacity=".55"/>
+          <g fill="#35c2a2">
+            <circle cx="230" cy="240" r="5.5"/>
+            <circle cx="320" cy="178" r="4"/>
+            <circle cx="360" cy="250" r="4.5"/>
+            <circle cx="255" cy="300" r="3.5"/>
+          </g>
+          <g fill="#e0a458">
+            <circle cx="232" cy="292" r="3.2"/>
+            <circle cx="416" cy="300" r="3.2"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="cover-foot">
+      <div><span>Автор</span><b>DigitalEgizLab</b></div>
+      <div><span>Стек</span><b>Rust · Datastar · PostGIS · MapLibre</b></div>
+      <div><span>Год</span><b>2026</b></div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide">
+    <div class="topbar"><span>HydroKZ · задача</span><span class="author-chip">DigitalEgizLab</span></div>
+    <p class="eyebrow">Проблема</p>
+    <h2 class="title">Найти створы, <span>а не точки на карте</span></h2>
+    <p class="lead">
+      Казахстан — 2,7 млн км². Потенциал сосредоточен в нескольких горных районах,
+      но решение о створе требует одновременно гидрологии, рельефа, сети и ограничений.
+      Нужен воспроизводимый скрининг, а не ручной обход.
+    </p>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="num">01</div>
+        <h3>Где напор?</h3>
+        <p>DEM 15″, окно 5 км, уклон и перепад. Отсекаем плоские участки и водохранилища.</p>
+      </div>
+      <div class="card">
+        <div class="num">02</div>
+        <h3>Сколько воды?</h3>
+        <p>HydroRIVERS: средний расход, Q90, площадь водосбора, топология русла.</p>
+      </div>
+      <div class="card">
+        <div class="num">03</div>
+        <h3>Что мешает?</h3>
+        <p>ООПТ, существующие плотины, расстояние до ЛЭП, дорог и населённых пунктов.</p>
+      </div>
+    </div>
+
+    <div class="callout">
+      <b>Результат:</b> 979 кандидатов после дедупликации; 5 из 6 эталонных ГЭС
+      попадают в топ-500, 4 из 6 — в топ-50.
+    </div>
+
+    <div class="footer"><span>HydroKZ · DigitalEgizLab</span><span>02 / 05</span></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide">
+    <div class="topbar"><span>HydroKZ · данные и пайплайн</span><span class="author-chip">DigitalEgizLab</span></div>
+    <p class="eyebrow">Метод</p>
+    <h2 class="title">От открытых данных <span>до створа</span></h2>
+
+    <div class="pipeline">
+      <div class="step"><span>01 · fetch</span><b>Источники</b><i>HydroSHEDS · HydroRIVERS · OSM</i></div>
+      <div class="step"><span>02 · dem</span><b>DEM 15″</b><i>мозаика KZ, nodata, flow dir</i></div>
+      <div class="step"><span>03 · rivers</span><b>Сеть</b><i>EU+AS+SI, дедупликация</i></div>
+      <div class="step"><span>04 · hydrology</span><b>Напор и Q90</b><i>окно 5 км, уклон</i></div>
+      <div class="step hot"><span>05 · candidates</span><b>Створы</b><i>фильтры, кластеры, скор</i></div>
+      <div class="step"><span>06 · refine</span><b>GLO-30</b><i>30 м, водохранилища</i></div>
+    </div>
+
+    <div class="two-col">
+      <div class="stat-list">
+        <div class="stat"><span>Гидросеть в PostGIS</span><b class="accent">259 053 русла</b></div>
+        <div class="stat"><span>ООПТ</span><b>145 полигонов</b></div>
+        <div class="stat"><span>Существующие плотины</span><b>1 078</b></div>
+        <div class="stat"><span>Сценарии водохранилищ</span><b>5 / 10 / 20 / 40 м</b></div>
+        <div class="stat"><span>Уточнение створов</span><b>200 · GLO-30</b></div>
+      </div>
+
+      <div>
+        <div class="chips">
+          <span class="chip">HydroSHEDS</span>
+          <span class="chip">HydroRIVERS</span>
+          <span class="chip">Copernicus GLO-30</span>
+          <span class="chip">OpenStreetMap</span>
+          <span class="chip">WDPA / GRanD</span>
+        </div>
+        <div class="code">
+          <span class="c"># одна команда для нового ПК</span><br>
+          cargo run -p hydrokz-worker -- bootstrap --limit 500 --refine
+        </div>
+        <p class="lead" style="font-size:13px;margin-top:12px;color:var(--muted)">
+          Пайплайн идемпотентен: данные скачиваются в <b>data/</b>, схема и результаты
+          пересобираются в PostGIS. Всё воспроизводимо с нуля.
+        </p>
+      </div>
+    </div>
+
+    <div class="footer"><span>HydroKZ · DigitalEgizLab</span><span>03 / 05</span></div>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide">
+    <div class="topbar"><span>HydroKZ · продукт</span><span class="author-chip">DigitalEgizLab</span></div>
+    <p class="eyebrow">Интерфейс</p>
+    <h2 class="title">Карта, которая отвечает <span>«где строить?»</span></h2>
+
+    <div class="product-grid">
+      <div class="mock" aria-hidden="true">
+        <div class="mock-bar"><i></i><i></i><i></i></div>
+        <div class="mock-body">
+          <aside class="mock-side">
+            <div class="mock-line w70"></div>
+            <div class="mock-field"></div>
+            <div class="mock-field"></div>
+            <div class="mock-line w50"></div>
+            <div class="mock-cand"><b>119,7 МВт</b><em>81</em></div>
+            <div class="mock-cand"><b>80,5 МВт</b><em>81</em></div>
+            <div class="mock-cand"><b>69,2 МВт</b><em>81</em></div>
+            <div class="mock-line w70" style="margin-top:auto"></div>
+            <div class="mock-line w50"></div>
+          </aside>
+          <div class="mock-map">
+            <svg viewBox="0 0 640 420" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="r2" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#7fe3d5" stop-opacity=".85"/>
+                  <stop offset="100%" stop-color="#2f7391" stop-opacity=".35"/>
+                </linearGradient>
+              </defs>
+              <g fill="none" stroke="#1c2b3a" stroke-width="1">
+                <path d="M0 110 H640 M0 210 H640 M0 310 H640 M120 0 V420 M260 0 V420 M400 0 V420 M540 0 V420"/>
+              </g>
+              <path d="M40 300 C110 270 130 200 190 190 C250 180 270 120 340 110 C400 100 430 150 510 140 C560 132 590 160 630 150"
+                    fill="none" stroke="url(#r2)" stroke-width="3.4" stroke-linecap="round"/>
+              <path d="M90 370 C140 330 170 290 230 280 C290 270 310 220 370 215 C430 210 470 250 540 240"
+                    fill="none" stroke="url(#r2)" stroke-width="2.2" stroke-linecap="round" opacity=".65"/>
+              <path d="M170 160 C200 200 210 245 195 285" fill="none" stroke="#e0a458" stroke-width="1.8" opacity=".8"/>
+              <polygon points="300,180 360,175 395,205 380,255 320,265 288,230"
+                       fill="#3a9bd1" fill-opacity=".20" stroke="#7fd1e8" stroke-width="1.4"/>
+              <g fill="#35c2a2" stroke="#0b1117" stroke-width="1.5">
+                <circle cx="190" cy="190" r="8"/>
+                <circle cx="340" cy="110" r="7"/>
+                <circle cx="370" cy="215" r="6"/>
+                <circle cx="230" cy="280" r="6"/>
+              </g>
+              <g fill="#ff6b6b" stroke="#0b1117" stroke-width="1.2">
+                <circle cx="510" cy="140" r="5"/>
+                <circle cx="540" cy="240" r="5"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <ul class="feature-list">
+        <li><b>Ранжированный список</b> по пресетам: мощность, воздействие, близость к сети.</li>
+        <li><b>Карточка створа</b>: H, Q, Q90, выработка, расстояния, ООПТ.</li>
+        <li><b>Сценарии водохранилища</b> 5/10/20/40 м с площадью и объёмом.</li>
+        <li><b>Фильтры и карта</b>: реки, ЛЭП, ООПТ, существующие ГЭС, кандидаты.</li>
+        <li><b>Экспорт</b> CSV/GeoJSON по текущему срезу.</li>
+        <li><b>Datastar SSE + PostGIS MVT</b>: серверный UI и живые тайлы.</li>
+      </ul>
+    </div>
+
+    <div class="footer"><span>HydroKZ · DigitalEgizLab</span><span>04 / 05</span></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide">
+    <div class="topbar"><span>HydroKZ · результаты</span><span class="author-chip">DigitalEgizLab</span></div>
+    <p class="eyebrow">Итоги</p>
+    <h2 class="title">Что получилось <span>и что дальше</span></h2>
+
+    <div class="kpis">
+      <div class="kpi accent"><b>979</b><span>кандидатов после дедупликации</span></div>
+      <div class="kpi"><b>5/6</b><span>эталонных ГЭС в топ-500</span></div>
+      <div class="kpi warm"><b>145</b><span>полигонов ООПТ</span></div>
+      <div class="kpi"><b>1 078</b><span>существующих плотин</span></div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <h3 class="eyebrow" style="margin-bottom:8px">Топ кандидатов</h3>
+        <div class="top-list">
+          <div class="top-item"><b>119,7 МВт</b><span>H 14,9 м · Q 967 м³/с · низконапорный</span></div>
+          <div class="top-item"><b>80,5 МВт</b><span>H 10 м · Q 970 м³/с · крупная река</span></div>
+          <div class="top-item"><b>69,2 МВт</b><span>H 10 м · Q 833 м³/с · Иртышский бассейн</span></div>
+        </div>
+        <p class="lead" style="font-size:12.5px;margin-top:10px;color:var(--muted)">
+          Recall@50 — 4/6, @200 — 5/6, @500 — 5/6. Полный отчёт — в docs/validation-report.md.
+        </p>
+      </div>
+
+      <div class="limit-grid">
+        <div>
+          <h3>Ограничения</h3>
+          <ul>
+            <li>Q90 = 0,15·Q_mean — допущение до GRDC.</li>
+            <li>ООПТ и плотины — OSM, не WDPA/GRanD.</li>
+            <li>Низконапорный класс: расчётный H=10 м.</li>
+            <li>Водохранилище — BFS, полигон по оболочке.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Дальше</h3>
+          <ul>
+            <li>Калибровка Q90 по GRDC.</li>
+            <li>WDPA/GRanD вместо OSM.</li>
+            <li>Деплой, авторизация, мониторинг.</li>
+            <li>Экспорт GeoPackage и отчёты.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer"><span><b>DigitalEgizLab</b> · HydroKZ · 2026</span><span>05 / 05</span></div>
+  </section>
+
+</div>
+
+<div class="progress" aria-hidden="true"><span id="progress"></span></div>
+
+<nav class="nav" aria-label="Навигация по слайдам">
+  <button id="prev" aria-label="Назад">←</button>
+  <span class="counter-text"><b id="current">01</b> / 05</span>
+  <button id="next" aria-label="Вперёд">→</button>
+</nav>
+
+<div class="dots" id="dots" aria-label="Слайды"></div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const dots = document.getElementById("dots");
+  const progress = document.getElementById("progress");
+  const current = document.getElementById("current");
+  let index = 0;
+
+  slides.forEach((_, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", `Слайд ${i + 1}`);
+    button.addEventListener("click", () => show(i));
+    dots.appendChild(button);
+  });
+
+  function show(next) {
+    index = Math.max(0, Math.min(slides.length - 1, next));
+    slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
+    Array.from(dots.children).forEach((dot, i) => dot.classList.toggle("active", i === index));
+    progress.style.width = `${((index + 1) / slides.length) * 100}%`;
+    current.textContent = String(index + 1).padStart(2, "0");
+    if (history.replaceState) {
+      try {
+        history.replaceState(null, "", `#s${index + 1}`);
+      } catch (_) {
+        /* file:// may restrict history */
+      }
+    }
+  }
+
+  document.getElementById("prev").addEventListener("click", () => show(index - 1));
+  document.getElementById("next").addEventListener("click", () => show(index + 1));
+
+  document.addEventListener("keydown", (event) => {
+    if (["ArrowRight", "PageDown", " "].includes(event.key)) {
+      event.preventDefault();
+      show(index + 1);
+    } else if (["ArrowLeft", "PageUp"].includes(event.key)) {
+      event.preventDefault();
+      show(index - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      show(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      show(slides.length - 1);
+    }
+  });
+
+  let touchStart = null;
+  document.addEventListener("touchstart", (event) => {
+    touchStart = event.touches[0].clientX;
+  }, { passive: true });
+  document.addEventListener("touchend", (event) => {
+    if (touchStart === null) return;
+    const delta = event.changedTouches[0].clientX - touchStart;
+    if (Math.abs(delta) > 50) show(index + (delta < 0 ? 1 : -1));
+    touchStart = null;
+  }, { passive: true });
+
+  const fromHash = Number((location.hash.match(/^#s(\d+)$/) || [])[1]);
+  show(Number.isFinite(fromHash) && fromHash > 0 ? fromHash - 1 : 0);
+</script>
+</body>
+</html>

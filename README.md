@@ -132,6 +132,12 @@ cargo run -p hydrokz-worker -- score
 cargo run -p hydrokz-worker -- validate
 ```
 
+## Презентация
+
+`static/presentation.html` — 5 слайдов, автор DigitalEgizLab. Открывается
+напрямую в браузере (файл самодостаточен) или по `/static/presentation.html`.
+Навигация: стрелки, пробел, точки внизу, свайп; печать в PDF — через Ctrl+P.
+
 ## Документация
 
 - `docs/setup.md` — установка и запуск на Windows/Linux/macOS.
